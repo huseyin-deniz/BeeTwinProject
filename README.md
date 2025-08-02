@@ -111,13 +111,13 @@ Bu proje MIT lisansı altında lisanslanmıştır.
 ## 👥 Geliştirici
 
 - **Proje Adı**: BeeTwin - Dijital İkiz Arıcılık Sistemi
-- **Geliştirici**: [Your Name]
-- **E-posta**: [your-email@example.com]
-- **GitHub**: [https://github.com/yourusername]
+- **Geliştirici**: [Hüseyin Deniz]
+- **E-posta**: []
+- **GitHub**: []
 
 ## 🔗 Bağlantılar
 
-- [Proje Demosu](https://beetwin-demo.vercel.app)
+- [Proje Demosu](https://beetwinproject.netlify.app/)
 - [Dokümantasyon](https://docs.beetwin.com)
 - [API Referansı](https://api.beetwin.com/docs)
 
