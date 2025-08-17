@@ -18,6 +18,65 @@ if (!loraProcessor) {
 }
 
 /**
+ * Router ID ve gelen veriye göre sensor konfigürasyonunu belirle
+ */
+function determineSensorConfig(routerId, sensorData) {
+    // Router ID'ye göre özel konfigürasyonlar
+    switch (routerId) {
+        case '107':
+            return {
+                name: `Router ${routerId} - BMP280 Environmental`,
+                type: 'BMP280',
+                parameters: ['temperature', 'humidity', 'pressure', 'altitude'],
+                dataKeys: {
+                    'WT': 'temperature',
+                    'WH': 'humidity',
+                    'PR': 'pressure',
+                    'AL': 'altitude'
+                }
+            };
+
+        case '108':
+            return {
+                name: `Router ${routerId} - MICS-4514 Air Quality`,
+                type: 'MICS-4514',
+                parameters: ['co', 'no2'],
+                dataKeys: {
+                    'CO': 'co',
+                    'NO': 'no2'
+                }
+            };
+
+        case '110':
+            return {
+                name: `Router ${routerId} - MQ-2 Gas Sensor`,
+                type: 'MQ2',
+                parameters: ['hydrogen', 'lpg', 'carbon_monoxide', 'alcohol', 'propane'],
+                dataKeys: {
+                    'HC': 'hydrogen',
+                    'LC': 'lpg',
+                    'CC': 'carbon_monoxide',
+                    'AC': 'alcohol',
+                    'PC': 'propane'
+                }
+            };
+
+        default:
+            // Gelen veriye göre otomatik belirle
+            const detectedParams = Object.keys(sensorData);
+            return {
+                name: `Router ${routerId} - Auto-detected`,
+                type: 'Custom',
+                parameters: detectedParams,
+                dataKeys: detectedParams.reduce((acc, param) => {
+                    acc[param.toUpperCase().substring(0, 2)] = param;
+                    return acc;
+                }, {})
+            };
+    }
+}
+
+/**
  * @route   POST /api/lora/data
  * @desc    Coordinator'dan gelen wireless veriyi al
  * @access  Public (Arduino'dan geldiği için auth yok)
@@ -98,8 +157,10 @@ router.post('/data', [
 
 ], async (req, res) => {
     try {
-        console.log('🎯 LoRa endpoint reached!'); // DEBUG LOG
-        console.log('📥 Raw body:', req.body);     // DEBUG LOG
+        console.log('\n🎯 ===== LORA POST ENDPOINT HIT ===== ');
+        console.log('📅 Timestamp:', new Date().toISOString());
+        console.log('📥 Full Request Body:', JSON.stringify(req.body, null, 2));
+        console.log('🔧 Headers:', JSON.stringify(req.headers, null, 2));
 
         // Validation hatalarını kontrol et
         const errors = validationResult(req);
@@ -114,29 +175,137 @@ router.post('/data', [
 
         const { deviceId, routerId, sensorId, sensorData, timestamp } = req.body;
 
-        console.log('📡 Wireless data received from:', deviceId);
-        console.log('🎯 Router ID:', routerId, '- Sensor ID:', sensorId);
-        console.log('📊 Data:', sensorData);
+        console.log('� PARSED DATA:');
+        console.log('   📡 Device ID:', deviceId);
+        console.log('   🎯 Router ID:', routerId, '(type:', typeof routerId, ')');
+        console.log('   🔌 Sensor ID:', sensorId, '(type:', typeof sensorId, ')');
+        console.log('   📊 Sensor Data:', JSON.stringify(sensorData, null, 4));
+        console.log('   📅 Timestamp:', timestamp);
+        console.log('   🔋 Battery Level:', req.body.batteryLevel);
+        console.log('   📶 Signal Strength:', req.body.signalStrength);
 
         // Basit veri kaydetme - direkt SensorReading'e yaz
         const SensorReading = require('../models/SensorReading');
         const Sensor = require('../models/Sensor');
 
-        // Sensörü bul
-        const sensor = await Sensor.findOne({ routerId, deviceId });
+        // Sensörü bul veya oluştur
+        let sensor = await Sensor.findOne({ routerId, deviceId });
 
         if (!sensor) {
-            console.log('⚠️ Sensor not found, creating response anyway');
-            return res.json({
-                success: true,
-                message: 'Veri alındı (sensör bulunamadı)',
-                data: { deviceId, routerId, sensorId }
+            console.log('🆕 New router detected, creating sensor record...');
+            console.log('📡 Router ID:', routerId, '- Device ID:', deviceId, '- Sensor ID:', sensorId);
+
+            // Router tipini ve parametreleri belirle
+            const sensorConfig = determineSensorConfig(routerId, sensorData);
+            console.log('🔧 Sensor config:', sensorConfig);
+
+            // Varsayılan admin kullanıcısını bul (gerçek uygulamada bu farklı olabilir)
+            const User = require('../models/User');
+            const defaultUser = await User.findOne().sort({ createdAt: 1 }); // İlk kullanıcı
+
+            if (!defaultUser) {
+                console.log('❌ No user found for auto-sensor creation');
+                return res.json({
+                    success: false,
+                    message: 'Sensor oluşturulamadı - kullanıcı bulunamadı'
+                });
+            }
+
+            // Yeni sensor kaydı oluştur
+            sensor = await Sensor.create({
+                deviceId,
+                routerId,
+                sensorId,
+                name: sensorConfig.name,
+                type: sensorConfig.type,
+                location: `Auto-created for Router ${routerId}`,
+                isActive: true,
+                parameters: sensorConfig.parameters,
+                dataKeys: sensorConfig.dataKeys,
+                batteryLevel: req.body.batteryLevel || 100,
+                signalStrength: req.body.signalStrength || -50,
+                lastSeen: new Date(),
+                ownerId: defaultUser._id
             });
+
+            console.log('✅ New sensor created:', sensor._id);
+            console.log('📊 Type:', sensor.type, '- Parameters:', sensor.parameters);
         }
 
-        // Veriyi kaydet
+        // 🔧 ROUTER 110 ÖZEL İŞLEMİ: Multi-gas sensör için merge logic
+        if (routerId === '110') {
+            console.log('\n🔥 ===== ROUTER 110 MERGE LOGIC ===== ');
+
+            const now = new Date();
+            const fiveSecondsAgo = new Date(now.getTime() - 5000); // 5 saniye önce (30'dan 5'e düşürdük)
+
+            console.log('⏰ Time window check:');
+            console.log('   📅 Now:', now.toISOString());
+            console.log('   📅 5 seconds ago:', fiveSecondsAgo.toISOString());
+            console.log('   🔍 Looking for records after:', fiveSecondsAgo.toISOString());
+
+            // Son 5 saniye içinde aynı router'dan kayıt var mı?
+            let existingReading = await SensorReading.findOne({
+                sensorId: sensor._id,
+                routerId: routerId,
+                timestamp: { $gte: fiveSecondsAgo }
+            }).sort({ timestamp: -1 });
+
+            console.log('🔍 Database search result:');
+            if (existingReading) {
+                console.log('   ✅ Found existing record:');
+                console.log('   � Record ID:', existingReading._id);
+                console.log('   📅 Record timestamp:', existingReading.timestamp.toISOString());
+                console.log('   📊 Existing data:', JSON.stringify(existingReading.data, null, 6));
+                console.log('   🆕 New sensor data:', JSON.stringify(sensorData, null, 6));
+
+                // Mevcut kaydı güncelle - merge data
+                console.log('🔄 MERGING DATA:');
+                const mergedData = {
+                    ...existingReading.data,
+                    ...sensorData
+                };
+                console.log('   🎯 Merged result:', JSON.stringify(mergedData, null, 6));
+
+                existingReading.data = mergedData;
+                existingReading.timestamp = new Date(); // ⚡ Her zaman şu anki timestamp kullan
+
+                const saveResult = await existingReading.save();
+                console.log('💾 Save result - Record ID:', saveResult._id);
+                console.log('💾 Save result - New timestamp:', saveResult.timestamp.toISOString());
+                console.log('💾 Save result - Merged data:', JSON.stringify(saveResult.data, null, 2));
+
+                console.log('✅ Router 110 data merged and saved successfully!');
+                console.log('===== ROUTER 110 MERGE COMPLETE ===== \n');
+
+                res.json({
+                    success: true,
+                    message: 'Veri başarıyla birleştirildi',
+                    data: {
+                        deviceId,
+                        recordId: existingReading._id,
+                        merged: true,
+                        receivedAt: new Date()
+                    }
+                });
+                return;
+            } else {
+                console.log('   ❌ No existing record found within 5 seconds');
+                console.log('   💡 Will create new record for Router 110');
+                console.log('===== ROUTER 110 NEW RECORD ===== \n');
+            }
+        }
+
+        // Normal kayıt işlemi (Router 110 ilk kayıt veya diğer router'lar)
+        console.log('\n📝 ===== CREATING NEW RECORD ===== ');
+        console.log('🎯 Router ID:', routerId);
+        console.log('🔌 Sensor ID (ObjectId):', sensor._id);
+        console.log('📊 Data to save:', JSON.stringify(sensorData, null, 4));
+        console.log('📅 Timestamp:', timestamp || 'Using current time');
+
         const reading = await SensorReading.create({
             sensorId: sensor._id,
+            routerId: routerId,  // ⭐ Router ID eklendi
             data: sensorData,
             timestamp: timestamp || new Date(),
             metadata: {
@@ -146,7 +315,11 @@ router.post('/data', [
             }
         });
 
-        console.log('✅ Data saved:', reading._id);
+        console.log('✅ NEW RECORD CREATED:');
+        console.log('   📝 Record ID:', reading._id);
+        console.log('   📊 Saved data:', JSON.stringify(reading.data, null, 4));
+        console.log('   📅 Saved timestamp:', reading.timestamp.toISOString());
+        console.log('===== RECORD CREATION COMPLETE ===== \n');
 
         res.json({
             success: true,

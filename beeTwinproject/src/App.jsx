@@ -16,6 +16,15 @@ import AdminPanel from './pages/AdminPanel';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import HiveManagement from './pages/HiveManagement';
 import ApiaryList from './pages/ApiaryList';
+import ApiaryDetail from './pages/ApiaryDetail';
+
+// Import the new unified management page
+import UnifiedApiaryManagement from './pages/UnifiedApiaryManagement';
+
+// Import configuration pages
+import ApiaryManagement from './pages/configuration/ApiaryManagement';
+import HiveManagementConfig from './pages/configuration/HiveManagement';
+import SensorSettings from './pages/configuration/SensorSettings';
 
 // Import auth components
 import { AuthProvider } from './contexts/AuthContext';
@@ -43,9 +52,27 @@ function App() {
             <Dashboard />
           </BeekeeperRoute>
         } />
+
+        {/* 🎯 NEW: Unified Apiary Management - Tek sayfa tüm işlemler */}
+        <Route path="/management" element={
+          <BeekeeperRoute>
+            <UnifiedApiaryManagement />
+          </BeekeeperRoute>
+        } />
+
         <Route path="/apiaries" element={
           <BeekeeperRoute>
             <ApiaryList />
+          </BeekeeperRoute>
+        } />
+        <Route path="/apiaries/:apiaryId/detail" element={
+          <BeekeeperRoute>
+            <ApiaryDetail />
+          </BeekeeperRoute>
+        } />
+        <Route path="/apiaries/:apiaryId/hives" element={
+          <BeekeeperRoute>
+            <HiveManagement />
           </BeekeeperRoute>
         } />
         <Route path="/hive-management" element={
@@ -66,6 +93,23 @@ function App() {
         <Route path="/hives" element={
           <BeekeeperRoute>
             <HiveManagement />
+          </BeekeeperRoute>
+        } />
+
+        {/* Configuration Routes */}
+        <Route path="/configuration/apiaries" element={
+          <BeekeeperRoute>
+            <ApiaryManagement />
+          </BeekeeperRoute>
+        } />
+        <Route path="/configuration/hives" element={
+          <BeekeeperRoute>
+            <HiveManagementConfig />
+          </BeekeeperRoute>
+        } />
+        <Route path="/configuration/sensors" element={
+          <BeekeeperRoute>
+            <SensorSettings />
           </BeekeeperRoute>
         } />
 

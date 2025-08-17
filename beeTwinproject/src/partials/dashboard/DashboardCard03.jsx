@@ -87,11 +87,19 @@ function DashboardCard03() {
             router.dataKeys?.includes('temperature')
           );
 
+          console.log('🔍 Router search debug:', {
+            allRouters: result.data.routers.map(r => ({ id: r.routerId, type: r.routerType, dataKeys: r.dataKeys })),
+            foundBMP280: bmp280Router
+          });
+
           if (bmp280Router) {
             setBmp280RouterId(bmp280Router.routerId);
             console.log('🎯 BMP280 Router found:', bmp280Router.routerId);
           } else {
             console.log('⚠️ BMP280 Router bulunamadı');
+            // Fallback: Router 107 kullan
+            setBmp280RouterId(107);
+            console.log('🔄 Fallback: Router 107 kullanılıyor');
           }
         } else {
           console.log('⚠️ Router configurations not available:', result);
@@ -128,21 +136,39 @@ function DashboardCard03() {
           if (result.success && result.data) {
             const data = result.data;
             console.log(`🌡️ Router ${bmp280RouterId} Raw Data:`, data);
+            console.log(`🔍 Card03 FULL DEBUG:`, {
+              success: result.success,
+              hasData: !!result.data,
+              dataKeys: Object.keys(data),
+              hasMapped: !!data.mapped,
+              mappedKeys: data.mapped ? Object.keys(data.mapped) : [],
+              directTemp: data.temperature,
+              directPressure: data.pressure,
+              mappedTemp: data.mapped?.temperature,
+              mappedPressure: data.mapped?.pressure
+            });
+
+            // Backend'den gelen mapped data yapısını kontrol et
+            const temperature = data.mapped?.temperature || data.temperature || data.WT || null;
+            const pressure = data.mapped?.pressure || data.pressure || data.PR || null;
+
+            console.log(`🎯 Card03 FINAL VALUES:`, { temperature, pressure });
 
             setSensorData({
-              temperature: data.temperature || data.WT || null,
-              pressure: data.pressure || data.PR || null,
+              temperature: temperature,
+              pressure: pressure,
               lastUpdate: data.timestamp,
-              alertCount: calculateAlertCount(data.temperature || data.WT),
+              alertCount: calculateAlertCount(temperature),
               trendDirection: "stable",
               source: 'api_permanent'
             });
 
             // Debug log
             console.log('🔍 DEBUG - Card03 Parsed data:', {
-              temperature: data.temperature || data.WT,
-              pressure: data.pressure || data.PR,
-              allFields: Object.keys(data)
+              temperature: temperature,
+              pressure: pressure,
+              allFields: Object.keys(data),
+              mappedData: data.mapped
             });
 
             setError(null);

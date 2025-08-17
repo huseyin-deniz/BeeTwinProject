@@ -223,6 +223,37 @@ export const AuthProvider = ({ children }) => {
         console.log('👋 User logged out');
     };
 
+    // Arılık verilerini yeniden yükle
+    const refreshApiaries = async () => {
+        if (!user) return;
+
+        try {
+            console.log('🔄 Refreshing apiaries data...');
+            const profileResponse = await ApiService.getUserProfile();
+
+            if (profileResponse.success && profileResponse.userProfile) {
+                const userApiaries = profileResponse.userProfile.apiaries || [];
+                setApiaries(userApiaries);
+                console.log('🏡 Apiaries refreshed:', userApiaries.length);
+
+                // Kovanları da yenile
+                const allHives = userApiaries.reduce((acc, apiary) => {
+                    return [...acc, ...(apiary.hives || [])];
+                }, []);
+                setHives(allHives);
+                console.log('🐝 Hives refreshed:', allHives.length);
+
+                return { success: true, apiaries: userApiaries };
+            } else {
+                console.log('❌ Failed to refresh apiaries');
+                return { success: false, message: 'Failed to refresh data' };
+            }
+        } catch (error) {
+            console.error('❌ Error refreshing apiaries:', error);
+            return { success: false, message: 'Error refreshing data' };
+        }
+    };
+
     // Get user statistics (enhanced with coordinator data)
     const getStats = () => {
         if (!user || !hives || !apiaries) {
@@ -317,6 +348,7 @@ export const AuthProvider = ({ children }) => {
         loadUserProfile,
         updateUserProfile,
         loadCoordinatorStatus,
+        refreshApiaries,
         getStats,
         isBeekeeper,
         isAdmin

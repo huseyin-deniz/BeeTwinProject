@@ -115,9 +115,9 @@ function DashboardCard06() {
               console.log(`🕐 Card06 Router ${bt108RouterId} hava kalitesi veri yaşı: ${ageMinutes} dakika (${connectionStatus})`);
             }
 
-            // CO ve NO2 verilerini al
-            const co = data.co || data.CO || null;
-            const no2 = data.no2 || data.NO || null;
+            // Backend'den gelen mapped data yapısını kontrol et
+            const co = data.mapped?.co || data.co || data.CO || null;
+            const no2 = data.mapped?.no2 || data.no2 || data.NO || null;
 
             const score = calculateAirQualityScore(co, no2);
             const status = score === null ? 'no_data' :

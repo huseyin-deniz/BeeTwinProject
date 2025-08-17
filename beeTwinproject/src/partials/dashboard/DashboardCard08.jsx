@@ -109,10 +109,15 @@ function DashboardCard08() {
               }
             }
 
-            // Veri tiplerini tespit et
-            if (data.temperature !== null && data.temperature !== undefined) bt107Status.dataTypes.push('Sıcaklık');
-            if (data.humidity !== null && data.humidity !== undefined) bt107Status.dataTypes.push('Nem');
-            if (data.pressure !== null && data.pressure !== undefined) bt107Status.dataTypes.push('Basınç');
+            // Veri tiplerini tespit et - mapped data yapısını kontrol et
+            const mappedData = data.mapped || {};
+            const temperature = mappedData.temperature || data.temperature;
+            const humidity = mappedData.humidity || data.humidity;
+            const pressure = mappedData.pressure || data.pressure;
+
+            if (temperature !== null && temperature !== undefined) bt107Status.dataTypes.push('Sıcaklık');
+            if (humidity !== null && humidity !== undefined) bt107Status.dataTypes.push('Nem');
+            if (pressure !== null && pressure !== undefined) bt107Status.dataTypes.push('Basınç');
 
             console.log(`📊 BT107 durum: ${bt107Status.connectionStatus}, yaş: ${bt107Status.dataAge}dk`);
           }
@@ -153,9 +158,13 @@ function DashboardCard08() {
               }
             }
 
-            // Veri tiplerini tespit et
-            if (data.co !== null && data.co !== undefined) bt108Status.dataTypes.push('CO');
-            if (data.no2 !== null && data.no2 !== undefined) bt108Status.dataTypes.push('NO2');
+            // Veri tiplerini tespit et - mapped data yapısını kontrol et
+            const mappedData = data.mapped || {};
+            const co = mappedData.co || data.co;
+            const no2 = mappedData.no2 || data.no2;
+
+            if (co !== null && co !== undefined) bt108Status.dataTypes.push('CO');
+            if (no2 !== null && no2 !== undefined) bt108Status.dataTypes.push('NO2');
 
             console.log(`📊 BT108 durum: ${bt108Status.connectionStatus}, yaş: ${bt108Status.dataAge}dk`);
           }
@@ -252,8 +261,8 @@ function DashboardCard08() {
             <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
               <span>Sistem Sağlığı: {routerStats.systemHealth}%</span>
               <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${routerStats.systemHealth >= 80 ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-400' :
-                  routerStats.systemHealth >= 50 ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400' :
-                    'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400'
+                routerStats.systemHealth >= 50 ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400' :
+                  'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400'
                 }`}>
                 {routerStats.systemHealth >= 80 ? '✅ İyi' :
                   routerStats.systemHealth >= 50 ? '⚠️ Orta' : '❌ Kötü'}
@@ -270,9 +279,9 @@ function DashboardCard08() {
           <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
             <div className="flex items-center">
               <div className={`w-3 h-3 rounded-full mr-3 ${routerStats.routers.BT107.connectionStatus === 'live' ? 'bg-green-500' :
-                  routerStats.routers.BT107.connectionStatus === 'recent' ? 'bg-blue-500' :
-                    routerStats.routers.BT107.connectionStatus === 'old' ? 'bg-yellow-500' :
-                      'bg-red-500'
+                routerStats.routers.BT107.connectionStatus === 'recent' ? 'bg-blue-500' :
+                  routerStats.routers.BT107.connectionStatus === 'old' ? 'bg-yellow-500' :
+                    'bg-red-500'
                 }`}></div>
               <div>
                 <div className="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -289,9 +298,9 @@ function DashboardCard08() {
                 {routerStats.routers.BT107.dataAge !== null ? `${routerStats.routers.BT107.dataAge}dk önce` : 'Veri yok'}
               </div>
               <div className={`text-xs px-2 py-0.5 rounded-full ${routerStats.routers.BT107.connectionStatus === 'live' ? 'bg-green-100 text-green-700' :
-                  routerStats.routers.BT107.connectionStatus === 'recent' ? 'bg-blue-100 text-blue-700' :
-                    routerStats.routers.BT107.connectionStatus === 'old' ? 'bg-yellow-100 text-yellow-700' :
-                      'bg-red-100 text-red-700'
+                routerStats.routers.BT107.connectionStatus === 'recent' ? 'bg-blue-100 text-blue-700' :
+                  routerStats.routers.BT107.connectionStatus === 'old' ? 'bg-yellow-100 text-yellow-700' :
+                    'bg-red-100 text-red-700'
                 }`}>
                 {routerStats.routers.BT107.connectionStatus === 'live' ? '🟢 Canlı' :
                   routerStats.routers.BT107.connectionStatus === 'recent' ? '🔵 Yakın' :
@@ -305,9 +314,9 @@ function DashboardCard08() {
           <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
             <div className="flex items-center">
               <div className={`w-3 h-3 rounded-full mr-3 ${routerStats.routers.BT108.connectionStatus === 'live' ? 'bg-green-500' :
-                  routerStats.routers.BT108.connectionStatus === 'recent' ? 'bg-blue-500' :
-                    routerStats.routers.BT108.connectionStatus === 'old' ? 'bg-yellow-500' :
-                      'bg-red-500'
+                routerStats.routers.BT108.connectionStatus === 'recent' ? 'bg-blue-500' :
+                  routerStats.routers.BT108.connectionStatus === 'old' ? 'bg-yellow-500' :
+                    'bg-red-500'
                 }`}></div>
               <div>
                 <div className="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -324,9 +333,9 @@ function DashboardCard08() {
                 {routerStats.routers.BT108.dataAge !== null ? `${routerStats.routers.BT108.dataAge}dk önce` : 'Veri yok'}
               </div>
               <div className={`text-xs px-2 py-0.5 rounded-full ${routerStats.routers.BT108.connectionStatus === 'live' ? 'bg-green-100 text-green-700' :
-                  routerStats.routers.BT108.connectionStatus === 'recent' ? 'bg-blue-100 text-blue-700' :
-                    routerStats.routers.BT108.connectionStatus === 'old' ? 'bg-yellow-100 text-yellow-700' :
-                      'bg-red-100 text-red-700'
+                routerStats.routers.BT108.connectionStatus === 'recent' ? 'bg-blue-100 text-blue-700' :
+                  routerStats.routers.BT108.connectionStatus === 'old' ? 'bg-yellow-100 text-yellow-700' :
+                    'bg-red-100 text-red-700'
                 }`}>
                 {routerStats.routers.BT108.connectionStatus === 'live' ? '🟢 Canlı' :
                   routerStats.routers.BT108.connectionStatus === 'recent' ? '🔵 Yakın' :

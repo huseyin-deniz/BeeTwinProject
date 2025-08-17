@@ -4,6 +4,171 @@ const { auth, requireBeekeeperOrAdmin } = require('../middleware/auth');
 const Sensor = require('../models/Sensor');
 const SensorReading = require('../models/SensorReading');
 
+// @route   GET /api/sensors
+// @desc    Kullanıcının sensörlerini getir
+// @access  Private (Beekeeper or Admin)
+router.get('/', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('📡 Sensors GET request - User:', req.user.userId);
+
+        const sensors = await Sensor.find({
+            ownerId: req.user.userId,
+            isActive: true
+        }).populate('hiveId');
+
+        console.log('📡 Found sensors:', sensors.length);
+
+        res.json({
+            success: true,
+            data: sensors
+        });
+
+    } catch (error) {
+        console.error('❌ Get sensors hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   POST /api/sensors
+// @desc    Yeni sensör oluştur
+// @access  Private (Beekeeper or Admin)
+router.post('/', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('📝 POST Sensors request - User:', req.user.userId);
+        console.log('📝 Request body:', req.body);
+
+        const { name, type, hiveId, routerId, isActive, calibrationOffset, alertThresholds } = req.body;
+
+        const sensorData = {
+            name,
+            type,
+            hiveId: hiveId || null,
+            routerId: routerId || null,
+            deviceId: routerId ? `BT${routerId}` : null,
+            ownerId: req.user.userId,
+            isActive: isActive !== false,
+            calibrationOffset: calibrationOffset || 0,
+            alertThresholds: {
+                min: alertThresholds?.min || null,
+                max: alertThresholds?.max || null
+            }
+        };
+
+        const sensor = await Sensor.create(sensorData);
+
+        res.status(201).json({
+            success: true,
+            message: 'Sensör başarıyla oluşturuldu',
+            data: sensor
+        });
+
+    } catch (error) {
+        console.error('❌ POST Sensors hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   PUT /api/sensors/:id
+// @desc    Sensör güncelle
+// @access  Private (Beekeeper or Admin)
+router.put('/:id', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('✏️ PUT Sensors request - Sensor ID:', req.params.id, 'User:', req.user.userId);
+        console.log('📝 Update data:', req.body);
+
+        const sensor = await Sensor.findOne({
+            _id: req.params.id,
+            ownerId: req.user.userId,
+            isActive: true
+        });
+
+        if (!sensor) {
+            return res.status(404).json({
+                success: false,
+                message: 'Sensör bulunamadı'
+            });
+        }
+
+        const { name, type, hiveId, routerId, isActive, calibrationOffset, alertThresholds } = req.body;
+
+        const updateData = {
+            name: name || sensor.name,
+            type: type || sensor.type,
+            hiveId: hiveId || sensor.hiveId,
+            routerId: routerId || sensor.routerId,
+            deviceId: routerId ? `BT${routerId}` : sensor.deviceId,
+            isActive: isActive !== undefined ? isActive : sensor.isActive,
+            calibrationOffset: calibrationOffset !== undefined ? calibrationOffset : sensor.calibrationOffset,
+            alertThresholds: {
+                min: alertThresholds?.min !== undefined ? alertThresholds.min : sensor.alertThresholds?.min,
+                max: alertThresholds?.max !== undefined ? alertThresholds.max : sensor.alertThresholds?.max
+            }
+        };
+
+        const updatedSensor = await Sensor.findByIdAndUpdate(
+            req.params.id,
+            updateData,
+            { new: true, runValidators: true }
+        );
+
+        res.json({
+            success: true,
+            message: 'Sensör başarıyla güncellendi',
+            data: updatedSensor
+        });
+
+    } catch (error) {
+        console.error('❌ PUT Sensors hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   DELETE /api/sensors/:id
+// @desc    Sensör sil
+// @access  Private (Beekeeper or Admin)
+router.delete('/:id', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('🗑️ DELETE Sensors request - Sensor ID:', req.params.id, 'User:', req.user.userId);
+
+        const sensor = await Sensor.findOne({
+            _id: req.params.id,
+            ownerId: req.user.userId,
+            isActive: true
+        });
+
+        if (!sensor) {
+            return res.status(404).json({
+                success: false,
+                message: 'Sensör bulunamadı'
+            });
+        }
+
+        // Soft delete
+        await Sensor.findByIdAndUpdate(req.params.id, { isActive: false });
+
+        res.json({
+            success: true,
+            message: 'Sensör başarıyla silindi'
+        });
+
+    } catch (error) {
+        console.error('❌ DELETE Sensors hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
 // Helper function - Router için son veri alma
 async function getLatestRouterData(routerId, userId) {
     try {
@@ -21,8 +186,8 @@ async function getLatestRouterData(routerId, userId) {
             return null;
         }
 
-        // Router 107 ve 108 için özel işlem: Son 5 kaydı al ve birleştir
-        if (routerId === '107' || routerId === '108') {
+        // Router 107, 108 ve 110 için özel işlem: Son 5 kaydı al ve birleştir
+        if (routerId === '107' || routerId === '108' || routerId === '110') {
             const recentReadings = await SensorReading.find({
                 sensorId: sensor._id
             }).sort({ timestamp: -1 }).limit(5);
@@ -52,12 +217,19 @@ async function getLatestRouterData(routerId, userId) {
                 const mappedData = {
                     // Mevcut veriler
                     ...combinedData,
-                    // Field mapping
+                    // Field mapping - Çevresel sensörler (Router 107)
                     temperature: combinedData.WT || combinedData.temperature,
                     pressure: combinedData.PR || combinedData.pressure,
                     humidity: combinedData.WH || combinedData.humidity,
+                    // Gas sensörler (Router 108)
                     co: combinedData.CO || combinedData.co,
                     no2: combinedData.NO || combinedData.no2,
+                    // MQ2 Multi-gas sensörler (Router 110)
+                    hydrogen: combinedData.HC || combinedData.hydrogen,
+                    lpg: combinedData.LC || combinedData.lpg,
+                    carbon_monoxide: combinedData.CC || combinedData.carbon_monoxide,
+                    alcohol: combinedData.AC || combinedData.alcohol,
+                    propane: combinedData.PC || combinedData.propane,
                     // Meta veriler
                     timestamp: latestTimestamp,
                     batteryLevel: latestBattery,
@@ -83,12 +255,19 @@ async function getLatestRouterData(routerId, userId) {
                 const mappedData = {
                     // Mevcut veriler
                     ...latestReading.data,
-                    // Field mapping
+                    // Field mapping - Çevresel sensörler (Router 107)
                     temperature: latestReading.data.WT || latestReading.data.temperature,
                     pressure: latestReading.data.PR || latestReading.data.pressure,
                     humidity: latestReading.data.WH || latestReading.data.humidity,
+                    // Gas sensörler (Router 108)  
                     co: latestReading.data.CO || latestReading.data.co,
                     no2: latestReading.data.NO || latestReading.data.no2,
+                    // MQ2 Multi-gas sensörler (Router 110)
+                    hydrogen: latestReading.data.HC || latestReading.data.hydrogen,
+                    lpg: latestReading.data.LC || latestReading.data.lpg,
+                    carbon_monoxide: latestReading.data.CC || latestReading.data.carbon_monoxide,
+                    alcohol: latestReading.data.AC || latestReading.data.alcohol,
+                    propane: latestReading.data.PC || latestReading.data.propane,
                     // Meta veriler
                     timestamp: latestReading.timestamp,
                     batteryLevel: latestReading.batteryLevel,
@@ -179,30 +358,14 @@ router.get('/router/:routerId/latest', auth, async (req, res) => {
         const { routerId } = req.params;
         console.log('📡 Router data request - Router:', routerId, 'User:', req.user.userId);
 
-        // Router'ın kullanıcıya ait olup olmadığını kontrol et
-        const Hive = require('../models/Hive');
-        const Apiary = require('../models/Apiary');
-
-        // Önce kullanıcının arılıklarını bul
-        const userApiaries = await Apiary.find({ ownerId: req.user.userId });
-        const apiaryIds = userApiaries.map(a => a._id);
-
-        // Bu arılıklardaki kovanları kontrol et
-        const userHive = await Hive.findOne({
-            apiary: { $in: apiaryIds },
-            $or: [
-                // Legacy sensor system
-                { 'sensor.routerId': routerId },
-                // New sensors system
-                { 'sensors.routerId': routerId },
-                // Hardware routers path (new structure)
-                { 'sensor.hardwareDetails.routers.routerId': routerId },
-                // Legacy hardware routers path (fallback)
-                { 'hardware.routers.routerId': routerId }
-            ]
+        // Router'ın kullanıcıya ait olup olmadığını kontrol et - YENİ 4-ROUTER SİSTEMİ
+        const userRouter = await Sensor.findOne({
+            routerId: routerId,
+            ownerId: req.user.userId,
+            isActive: true
         });
 
-        if (!userHive) {
+        if (!userRouter) {
             console.log(`❌ Router ${routerId} not found for user ${req.user.userId}`);
             return res.status(403).json({
                 success: false,
@@ -211,21 +374,13 @@ router.get('/router/:routerId/latest', auth, async (req, res) => {
         }
 
         console.log(`✅ Router ${routerId} access granted for user ${req.user.userId}`);
-
-        // Router verilerini al
         const routerData = await getLatestRouterData(routerId, req.user.userId);
-
-        // Router bilgilerini bul (hem yeni hem eski structure'dan)
-        let router = userHive.sensor?.hardwareDetails?.routers?.find(r => r.routerId === routerId);
-        if (!router) {
-            router = userHive.hardware?.routers?.find(r => r.routerId === routerId);
-        }
 
         res.json({
             success: true,
             routerId: routerId,
-            routerName: router?.routerName,
-            routerType: router?.routerType,
+            routerName: `Router ${routerId}`,
+            routerType: userRouter.type,
             data: routerData,
             source: routerData ? 'sensor' : 'no_data'
         });
@@ -254,24 +409,14 @@ router.get('/router/:routerId/history', auth, async (req, res) => {
         const endTime = new Date();
         const startTime = new Date(endTime.getTime() - (hours * 60 * 60 * 1000));
 
-        // Router'ın kullanıcıya ait olup olmadığını kontrol et
-        const Hive = require('../models/Hive');
-        const Apiary = require('../models/Apiary');
-
-        const userApiaries = await Apiary.find({ ownerId: req.user.userId });
-        const apiaryIds = userApiaries.map(a => a._id);
-
-        const userHive = await Hive.findOne({
-            apiary: { $in: apiaryIds },
-            $or: [
-                { 'sensor.routerId': routerId },
-                { 'sensors.routerId': routerId },
-                { 'sensor.hardwareDetails.routers.routerId': routerId },
-                { 'hardware.routers.routerId': routerId }
-            ]
+        // Router'ın kullanıcıya ait olup olmadığını kontrol et - YENİ 4-ROUTER SİSTEMİ
+        const userRouter = await Sensor.findOne({
+            routerId: routerId,
+            ownerId: req.user.userId,
+            isActive: true
         });
 
-        if (!userHive) {
+        if (!userRouter) {
             return res.status(403).json({
                 success: false,
                 message: 'Bu router\'a erişim yetkiniz yok'

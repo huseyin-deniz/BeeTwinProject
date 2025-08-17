@@ -8,6 +8,20 @@ const sensorReadingSchema = new mongoose.Schema({
         required: true
     },
 
+    // Router ID - Hızlı filtreleme için
+    routerId: {
+        type: String,
+        required: true,
+        index: true
+    },
+
+    // Kovan ID - Dijital ikiz eşleşmesi için  
+    hiveId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Hive',
+        required: false
+    },
+
     // Zaman Damgası
     timestamp: {
         type: Date,
@@ -67,6 +81,12 @@ const sensorReadingSchema = new mongoose.Schema({
         no2Level: Number,
         smoke: Number,
         lpg: Number,
+
+        // ⚡ Router 110 Multi-gas sensör field'ları (MQ2)
+        hydrogen: Number,           // HC - Hidrojen
+        carbon_monoxide: Number,    // CC - Karbon monoksit  
+        alcohol: Number,            // AC - Alkol
+        propane: Number,            // PC - Propan
 
         // Diğer sensör verileri için flexible field
         other: mongoose.Schema.Types.Mixed

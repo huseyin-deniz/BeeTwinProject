@@ -11,6 +11,34 @@ const {
 const router = express.Router();
 
 /**
+ * @route   GET /api/routers
+ * @desc    Kullanıcının tüm router'larını listele
+ * @access  Private
+ */
+router.get('/', auth, async (req, res) => {
+    try {
+        const routers = await Router.find({ ownerId: req.user.id })
+            .sort({ createdAt: -1 });
+
+        console.log('✅ Routers loaded for user:', req.user.id, 'Count:', routers.length);
+
+        res.json({
+            success: true,
+            data: routers,
+            count: routers.length
+        });
+
+    } catch (error) {
+        console.error('❌ Get routers error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Router\'lar alınamadı',
+            error: error.message
+        });
+    }
+});
+
+/**
  * @route   GET /api/routers/sensor-types
  * @desc    Desteklenen sensör tiplerini listele
  * @access  Private
@@ -29,6 +57,73 @@ router.get('/sensor-types', auth, async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Sensör tipleri alınamadı',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   POST /api/routers
+ * @desc    Yeni router oluştur (basit endpoint)
+ * @access  Private
+ */
+router.post('/', auth, async (req, res) => {
+    try {
+        const { routerId, sensors, description, location, userId, apiaryId } = req.body;
+
+        // Basit validasyon
+        if (!routerId || !sensors || !Array.isArray(sensors) || sensors.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Router ID ve sensor bilgileri gereklidir'
+            });
+        }
+
+        // Aynı Router ID'nin başka bir kullanıcıda olup olmadığını kontrol et
+        const existingRouter = await Router.findOne({
+            routerId: routerId.toString()
+        });
+
+        if (existingRouter) {
+            return res.status(409).json({
+                success: false,
+                message: `Router ID ${routerId} zaten kullanımda`
+            });
+        }
+
+        // Yeni router oluştur
+        const newRouter = new Router({
+            routerId: routerId.toString(),
+            name: `Router ${routerId}`, // name alanını ekle
+            sensors: sensors,
+            description: description || `Router ${routerId}`,
+            location: location || 'Belirtilmemiş',
+            apiaryId: apiaryId || null, // apiaryId alanını ekle
+            isActive: true,
+            ownerId: req.user.id,
+            createdAt: new Date(),
+            updatedAt: new Date()
+        });
+
+        await newRouter.save();
+
+        console.log('✅ New router created:', {
+            routerId: routerId,
+            userId: req.user.id,
+            sensors: sensors.length
+        });
+
+        res.status(201).json({
+            success: true,
+            message: `Router ${routerId} başarıyla oluşturuldu`,
+            data: newRouter
+        });
+
+    } catch (error) {
+        console.error('❌ Router creation error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Router oluşturulurken hata oluştu',
             error: error.message
         });
     }

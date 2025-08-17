@@ -288,9 +288,10 @@ try {
     app.use('/api/routers', require('./routes/routers'));
     console.log('✅ Routers route yüklendi');
 
-    // LoRa route - Simple version (syntax hatası olduğu için)
-    app.use('/api/lora', require('./routes/lora-simple'));
-    console.log('✅ LoRa Simple route yüklendi');
+    // LoRa route - Updated version with auto sensor creation
+    const loraModule = require('./routes/lora');
+    app.use('/api/lora', loraModule.router);
+    console.log('✅ LoRa route yüklendi (Auto sensor creation enabled)');
 
     app.use('/api/ml', require('./routes/ml'));
     console.log('✅ ML route yüklendi');
@@ -314,10 +315,6 @@ try {
         });
     });
     console.log('✅ Health endpoint eklendi');
-
-    console.log('🔄 Test route yükleniyor...');
-    app.use('/api/test', require('./routes/test'));
-    console.log('✅ Test route yüklendi');
 
     app.use('/api/admin', require('./routes/admin'));
     console.log('✅ Admin route yüklendi');
@@ -460,6 +457,13 @@ app.get('/', (req, res) => {
             docs: '/api'
         }
     });
+});
+
+// Redirect /apiaries to /api/apiaries
+app.use('/apiaries*', (req, res) => {
+    const newUrl = `/api${req.originalUrl}`;
+    console.log(`🔄 Redirecting ${req.originalUrl} to ${newUrl}`);
+    res.redirect(301, newUrl);
 });
 
 // 404 handler

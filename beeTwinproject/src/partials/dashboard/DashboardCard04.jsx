@@ -63,11 +63,19 @@ function DashboardCard04() {
             router.dataKeys?.includes('humidity')
           );
 
+          console.log('🔍 Card04 Router search debug:', {
+            allRouters: result.data.routers.map(r => ({ id: r.routerId, type: r.routerType, dataKeys: r.dataKeys })),
+            foundBMP280: bmp280Router
+          });
+
           if (bmp280Router) {
             setBmp280RouterId(bmp280Router.routerId);
             console.log('🎯 BMP280 Router found (Humidity):', bmp280Router.routerId);
           } else {
             console.log('⚠️ BMP280 Router bulunamadı (Humidity)');
+            // Fallback: Router 107 kullan
+            setBmp280RouterId(107);
+            console.log('🔄 Card04 Fallback: Router 107 kullanılıyor');
           }
         } else {
           console.log('⚠️ Router configurations not available (Humidity)');
@@ -128,8 +136,21 @@ function DashboardCard04() {
         if (response.ok) {
           const result = await response.json();
           if (result.success && result.data) {
-            // Koordinatör formatında WH olarak gelebilir
-            const humidity = result.data.humidity || result.data.WH;
+            console.log(`💧 Card04 FULL DEBUG:`, {
+              success: result.success,
+              hasData: !!result.data,
+              dataKeys: Object.keys(result.data),
+              hasMapped: !!result.data.mapped,
+              mappedKeys: result.data.mapped ? Object.keys(result.data.mapped) : [],
+              directHumidity: result.data.humidity,
+              directWH: result.data.WH,
+              mappedHumidity: result.data.mapped?.humidity
+            });
+
+            // Backend'den gelen mapped data yapısını kontrol et
+            const humidity = result.data.mapped?.humidity || result.data.humidity || result.data.WH;
+
+            console.log(`🎯 Card04 FINAL HUMIDITY:`, humidity);
 
             // 🎯 DINAMIK BAĞLANTI KONTROLÜ
             let connectionStatus = 'disconnected';

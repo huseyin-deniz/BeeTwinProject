@@ -207,6 +207,30 @@ const hiveSchema = new mongoose.Schema({
         maxlength: [1000, 'Notlar en fazla 1000 karakter olabilir']
     },
 
+    // Router Bilgileri (Frontend Form ile Uyumluluk)
+    routerId: {
+        type: String,
+        trim: true,
+        sparse: true,
+        index: true
+    },
+    routerType: {
+        type: String,
+        enum: ['BT107', 'BT108', 'Custom'],
+        sparse: true
+    },
+    sensorType: {
+        type: String,
+        enum: ['BMP280', 'Air Quality', 'Weight', 'Combined'],
+        sparse: true
+    },
+    sensorId: {
+        type: String,
+        trim: true,
+        sparse: true,
+        index: true
+    },
+
     // Sensör Bilgileri (IoT Integration) - ÇOKLU ROUTER DESTEĞİ
     sensors: [{
         routerId: {

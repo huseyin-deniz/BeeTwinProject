@@ -20,7 +20,7 @@ class LoRaDataProcessor {
 
             // GELECEKTE EKLENECEKLERİ (HAZIR OLSUN)
             '109': ['weight', 'load'],                       // Load Sensor - Router 109, Sensor 1010  
-            '110': ['gas', 'smoke', 'lpg']                   // MQ2 Gas - Router 110, Sensor 1009
+            '110': ['hydrogen', 'lpg', 'carbon_monoxide', 'alcohol', 'propane'] // MQ2 Gas - Router 110, Sensor 1009
         };
 
         return routerConfigs[routerId] || ['temperature', 'humidity']; // Default sensors
@@ -198,6 +198,8 @@ class LoRaDataProcessor {
             // SensorReading oluştur (Battery ve Signal Strength eklendi)
             const readingData = {
                 sensorId: sensor._id,
+                routerId: routerId,  // ⭐ Router ID eklendi
+                hiveId: hive ? hive._id : null,  // ⭐ Hive ID eklendi (dijital ikiz)
                 data: wirelessData.sensorData,
                 timestamp: wirelessData.originalTimestamp || wirelessData.receivedAt,
                 batteryLevel: wirelessData.batteryLevel,   // 🔋 Coordinator'dan gelen
@@ -205,7 +207,9 @@ class LoRaDataProcessor {
                 metadata: {
                     receivedAt: wirelessData.receivedAt,
                     dataInterval: '10min',
-                    source: 'wireless'
+                    source: 'wireless',
+                    routerId: routerId,  // ⭐ Metadata'da da var
+                    deviceId: wirelessData.deviceId
                 }
             };
 

@@ -143,7 +143,7 @@ class CoordinatorService {
     static async getDashboardSummary() {
         try {
             const statusResult = await this.getHiveMatchingStatus();
-            
+
             if (!statusResult.success) {
                 return {
                     success: false,
@@ -164,32 +164,32 @@ class CoordinatorService {
                 unknownHives: status.unknownHives,
 
                 // Yüzdeler
-                connectionRate: status.totalHives > 0 ? 
+                connectionRate: status.totalHives > 0 ?
                     Math.round((status.connectedHives / status.totalHives) * 100) : 0,
-                
+
                 // Durum kategorileri
-                healthyHives: status.hiveDetails.filter(h => 
+                healthyHives: (status.hiveDetails || []).filter(h =>
                     h.connectionStatus === 'connected' && h.recentSensors > 0
                 ).length,
-                
-                warningHives: status.hiveDetails.filter(h => 
+
+                warningHives: (status.hiveDetails || []).filter(h =>
                     h.connectionStatus === 'connected' && h.recentSensors === 0
                 ).length,
 
                 // Son aktivite
-                lastActivity: this.getLastActivity(status.hiveDetails),
-                
+                lastActivity: this.getLastActivity(status.hiveDetails || []),
+
                 // Aktif router'lar
                 activeRouters: this.getActiveRouters(status.hiveDetails),
-                
-                // Sensör durumu
-                totalSensors: status.hiveDetails.reduce((sum, h) => 
+
+                // Sensör durumu - null check ekleyelim
+                totalSensors: (status.hiveDetails || []).reduce((sum, h) =>
                     sum + (h.totalSensors || 0), 0),
-                activeSensors: status.hiveDetails.reduce((sum, h) => 
+                activeSensors: (status.hiveDetails || []).reduce((sum, h) =>
                     sum + (h.connectedSensors || 0), 0),
 
                 // Dashboard card'ları için detay veriler
-                hiveDetails: status.hiveDetails.map(hive => ({
+                hiveDetails: (status.hiveDetails || []).map(hive => ({
                     id: hive.hiveId,
                     name: hive.hiveName,
                     apiary: hive.apiaryName,
@@ -247,7 +247,10 @@ class CoordinatorService {
     static getLastActivity(hiveDetails) {
         let lastActivity = null;
 
-        for (const hive of hiveDetails) {
+        // hiveDetails'in array olduğundan emin ol
+        const hiveArray = Array.isArray(hiveDetails) ? hiveDetails : [];
+
+        for (const hive of hiveArray) {
             if (hive.lastDataReceived) {
                 const hiveTime = new Date(hive.lastDataReceived);
                 if (!lastActivity || hiveTime > lastActivity) {
@@ -262,12 +265,18 @@ class CoordinatorService {
     /**
      * Aktif router'ları listele
      * @param {Array} hiveDetails - Kovan detayları
+    /**
+     * Aktif router'ları listele
+     * @param {Array} hiveDetails - Kovan detayları
      * @returns {Array} Aktif router ID'leri
      */
     static getActiveRouters(hiveDetails) {
         const activeRouters = new Set();
 
-        for (const hive of hiveDetails) {
+        // hiveDetails'in array olduğundan emin ol
+        const hiveArray = Array.isArray(hiveDetails) ? hiveDetails : [];
+
+        for (const hive of hiveArray) {
             if (hive.connectionStatus === 'connected' && hive.routerIds) {
                 for (const routerId of hive.routerIds) {
                     activeRouters.add(routerId);

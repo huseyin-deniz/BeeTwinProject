@@ -47,9 +47,36 @@ router.post('/', auth, async (req, res) => {
         console.log('📝 POST Hives request - User:', req.user.userId);
         console.log('📝 Request body:', req.body);
 
-        const { sensor, ...hiveData } = req.body;
+        const { sensor, routerId, routerType, sensorType, sensorId, ...hiveData } = req.body;
 
-        // GLOBAL Router/Sensor ID benzersizlik kontrolü
+        // Frontend'den gelen yeni router alanları kontrolü
+        if (routerId) {
+            const existingRouterHive = await Hive.findOne({
+                routerId: routerId
+            });
+
+            if (existingRouterHive) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Router ID "${routerId}" zaten başka bir kovan tarafından kullanılıyor. Her Router ID benzersiz olmalıdır.`
+                });
+            }
+        }
+
+        if (sensorId) {
+            const existingSensorHive = await Hive.findOne({
+                sensorId: sensorId
+            });
+
+            if (existingSensorHive) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Sensor ID "${sensorId}" zaten başka bir kovan tarafından kullanılıyor. Her Sensor ID benzersiz olmalıdır.`
+                });
+            }
+        }
+
+        // ESKİ SENSOR YAPISI kontrolü (backward compatibility)
         if (sensor) {
             if (sensor.routerId) {
                 const existingRouterHive = await Hive.findOne({
@@ -78,21 +105,27 @@ router.post('/', auth, async (req, res) => {
             }
         }
 
-        // Kovan verisi hazırla
+        // Kovan verisi hazırla - YENİ ROUTER ALANLARI ile
         const completeHiveData = {
             ...hiveData,
+            // Yeni router alanları (frontend form ile uyumlu)
+            routerId: routerId || null,
+            routerType: routerType || null,
+            sensorType: sensorType || null,
+            sensorId: sensorId || null,
+            // Eski sensor yapısı (backward compatibility)
             sensor: sensor ? {
-                routerId: sensor.routerId || null,
-                sensorId: sensor.sensorId || null,
-                isConnected: !!(sensor.routerId && sensor.sensorId),
-                connectionStatus: sensor.routerId && sensor.sensorId ? 'connected' : 'disconnected',
+                routerId: sensor.routerId || routerId || null,
+                sensorId: sensor.sensorId || sensorId || null,
+                isConnected: !!(sensor.routerId && sensor.sensorId) || !!(routerId && sensorId),
+                connectionStatus: (sensor.routerId && sensor.sensorId) || (routerId && sensorId) ? 'connected' : 'disconnected',
                 lastDataReceived: null,
                 calibrationDate: sensor.calibrationDate || null
             } : {
-                routerId: null,
-                sensorId: null,
-                isConnected: false,
-                connectionStatus: 'disconnected',
+                routerId: routerId || null,
+                sensorId: sensorId || null,
+                isConnected: !!(routerId && sensorId),
+                connectionStatus: (routerId && sensorId) ? 'connected' : 'disconnected',
                 lastDataReceived: null,
                 calibrationDate: null
             }
@@ -109,6 +142,16 @@ router.post('/', auth, async (req, res) => {
     } catch (error) {
         console.error('❌ POST Hives hatası:', error);
         console.error('❌ Error message:', error.message);
+
+        // Validation error handling
+        if (error.name === 'ValidationError') {
+            const messages = Object.values(error.errors).map(val => val.message);
+            return res.status(400).json({
+                success: false,
+                message: 'Validation hatası: ' + messages.join(', ')
+            });
+        }
+
         res.status(500).json({
             success: false,
             message: 'Sunucu hatası oluştu'
@@ -266,6 +309,325 @@ router.get('/:id/sensor-data', auth, async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   PUT /api/hives/:id
+// @desc    Kovan güncelle
+// @access  Private (Beekeeper or Admin)
+router.put('/:id', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('✏️ PUT Hives request - Hive ID:', req.params.id, 'User:', req.user.userId);
+        console.log('📝 Update data:', req.body);
+
+        const { name, description, status, routerId, routerType, sensorType, sensorId, sensor, ...otherData } = req.body;
+
+        // Kovanı bul ve owner kontrolü yap
+        const hive = await Hive.findOne({
+            _id: req.params.id,
+            isActive: true
+        }).populate({
+            path: 'apiary',
+            match: { ownerId: req.user.userId }
+        });
+
+        if (!hive || !hive.apiary) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı'
+            });
+        }
+
+        // Router/Sensor ID benzersizlik kontrolü (sadece değişiyorsa)
+        if (routerId && routerId !== hive.routerId) {
+            const existingRouterHive = await Hive.findOne({
+                routerId: routerId,
+                _id: { $ne: req.params.id }
+            });
+
+            if (existingRouterHive) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Router ID "${routerId}" zaten başka bir kovan tarafından kullanılıyor.`
+                });
+            }
+        }
+
+        if (sensorId && sensorId !== hive.sensorId) {
+            const existingSensorHive = await Hive.findOne({
+                sensorId: sensorId,
+                _id: { $ne: req.params.id }
+            });
+
+            if (existingSensorHive) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Sensor ID "${sensorId}" zaten başka bir kovan tarafından kullanılıyor.`
+                });
+            }
+        }
+
+        // Update data hazırla - YENİ ROUTER ALANLARI ile
+        const updateData = {
+            name: name || hive.name,
+            description: description || hive.description,
+            status: status || hive.status,
+            // Yeni router alanları
+            routerId: routerId !== undefined ? routerId : hive.routerId,
+            routerType: routerType !== undefined ? routerType : hive.routerType,
+            sensorType: sensorType !== undefined ? sensorType : hive.sensorType,
+            sensorId: sensorId !== undefined ? sensorId : hive.sensorId,
+            ...otherData
+        };
+
+        // Eski sensor yapısını da güncelle (backward compatibility)
+        if (sensor || routerId || sensorId) {
+            const newRouterId = routerId || sensor?.routerId || hive.routerId;
+            const newSensorId = sensorId || sensor?.sensorId || hive.sensorId;
+
+            updateData.sensor = {
+                ...hive.sensor,
+                routerId: newRouterId,
+                sensorId: newSensorId,
+                isConnected: !!(newRouterId && newSensorId),
+                connectionStatus: (newRouterId && newSensorId) ? 'connected' : 'disconnected'
+            };
+        }
+
+        const updatedHive = await Hive.findByIdAndUpdate(
+            req.params.id,
+            updateData,
+            { new: true, runValidators: true }
+        ).populate('apiary');
+
+        res.json({
+            success: true,
+            message: 'Kovan başarıyla güncellendi',
+            data: { hive: updatedHive }
+        });
+
+    } catch (error) {
+        console.error('❌ PUT Hives hatası:', error);
+
+        // Validation error handling
+        if (error.name === 'ValidationError') {
+            const messages = Object.values(error.errors).map(val => val.message);
+            return res.status(400).json({
+                success: false,
+                message: 'Validation hatası: ' + messages.join(', ')
+            });
+        }
+
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   DELETE /api/hives/:id
+// @desc    Kovan sil
+// @access  Private (Beekeeper or Admin)
+router.delete('/:id', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('🗑️ DELETE Hives request - Hive ID:', req.params.id, 'User:', req.user.userId);
+
+        // Kovanı bul ve owner kontrolü yap
+        const hive = await Hive.findOne({
+            _id: req.params.id,
+            isActive: true
+        }).populate({
+            path: 'apiary',
+            match: { ownerId: req.user.userId }
+        });
+
+        if (!hive || !hive.apiary) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı'
+            });
+        }
+
+        // Kovanla ilişkili sensörleri kontrol et
+        const Sensor = require('../models/Sensor');
+        const sensorCount = await Sensor.countDocuments({ hiveId: req.params.id, isActive: true });
+        if (sensorCount > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Bu kovana ait ${sensorCount} adet sensör bulunuyor. Önce sensörleri silin.`
+            });
+        }
+
+        // Soft delete
+        await Hive.findByIdAndUpdate(req.params.id, { isActive: false });
+
+        res.json({
+            success: true,
+            message: 'Kovan başarıyla silindi'
+        });
+
+    } catch (error) {
+        console.error('❌ DELETE Hives hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   GET /api/hives/:hiveId/routers
+// @desc    Kovan'ın router'larını getir
+// @access  Private
+router.get('/:hiveId/routers', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('📡 Getting routers for hive:', req.params.hiveId);
+
+        const hive = await Hive.findById(req.params.hiveId).populate({
+            path: 'apiary',
+            match: { ownerId: req.user.userId }
+        });
+
+        if (!hive || !hive.apiary) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı veya erişim yetkiniz yok'
+            });
+        }
+
+        const routers = hive.sensor?.hardwareDetails?.routers || [];
+
+        res.json({
+            success: true,
+            data: {
+                routers: routers,
+                count: routers.length
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Router getirme hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   POST /api/hives/:hiveId/routers
+// @desc    Kovan'a yeni router ekle
+// @access  Private
+router.post('/:hiveId/routers', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('📡 Adding router to hive:', req.params.hiveId);
+        console.log('📡 Router data:', req.body);
+
+        const hive = await Hive.findById(req.params.hiveId).populate({
+            path: 'apiary',
+            match: { ownerId: req.user.userId }
+        });
+
+        if (!hive || !hive.apiary) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı veya erişim yetkiniz yok'
+            });
+        }
+
+        const { routerId, routerType, routerName, address, sensors } = req.body;
+
+        // Aynı tip router zaten var mı kontrol et
+        const existingRouter = hive.routers?.find(r => r.routerType === routerType);
+        if (existingRouter) {
+            return res.status(400).json({
+                success: false,
+                message: `Bu kovan'da ${routerType} türünde router zaten mevcut`
+            });
+        }
+
+        const newRouter = {
+            routerId: routerId,
+            routerType: routerType,
+            routerName: routerName,
+            address: address,
+            sensors: sensors || [],
+            createdAt: new Date(),
+            isActive: true
+        };
+
+        // Router'ı kovan'a ekle
+        if (!hive.routers) {
+            hive.routers = [];
+        }
+        hive.routers.push(newRouter);
+
+        await hive.save();
+
+        console.log('✅ Router başarıyla eklendi:', newRouter.routerId);
+
+        res.status(201).json({
+            success: true,
+            message: 'Router başarıyla eklendi',
+            data: {
+                router: newRouter
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Router ekleme hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Router eklenirken sunucu hatası oluştu'
+        });
+    }
+});
+
+// @route   PUT /api/hives/:hiveId/routers/:routerId
+// @desc    Kovan'daki router'ı güncelle
+// @access  Private
+router.put('/:hiveId/routers/:routerId', auth, requireBeekeeperOrAdmin, async (req, res) => {
+    try {
+        console.log('📡 Updating router:', req.params.routerId, 'in hive:', req.params.hiveId);
+
+        const hive = await Hive.findById(req.params.hiveId).populate({
+            path: 'apiary',
+            match: { ownerId: req.user.userId }
+        });
+
+        if (!hive || !hive.apiary) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı veya erişim yetkiniz yok'
+            });
+        }
+
+        const routerIndex = hive.routers?.findIndex(r => r.routerId === req.params.routerId);
+        if (routerIndex === -1) {
+            return res.status(404).json({
+                success: false,
+                message: 'Router bulunamadı'
+            });
+        }
+
+        // Router verilerini güncelle
+        Object.assign(hive.routers[routerIndex], req.body);
+        hive.routers[routerIndex].updatedAt = new Date();
+
+        await hive.save();
+
+        res.json({
+            success: true,
+            message: 'Router başarıyla güncellendi',
+            data: {
+                router: hive.routers[routerIndex]
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Router güncelleme hatası:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Router güncellenirken sunucu hatası oluştu'
         });
     }
 });

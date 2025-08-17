@@ -11,7 +11,7 @@ function Sidebar({
 }) {
   const location = useLocation();
   const { pathname } = location;
-  const { user, userProfile, logout } = useAuth();
+  const { user, userProfile, apiaries, logout } = useAuth();
 
   // Kullanıcı tipini belirle
   const isBeekeeper = user && user.userType === 'beekeeper';
@@ -183,13 +183,13 @@ function Sidebar({
               </h3>
               <ul className="mt-3">
                 {/* Dashboard */}
-                <SidebarLinkGroup activecondition={pathname === "/" || pathname.includes("dashboard")}>
+                <SidebarLinkGroup activecondition={pathname === "/dashboard" || pathname.includes("dashboard")}>
                   {(handleClick, open) => {
                     return (
                       <React.Fragment>
                         <a
                           href="#0"
-                          className={`block text-gray-800 dark:text-gray-100 truncate transition duration-150 ${pathname === "/" || pathname.includes("dashboard") ? "" : "hover:text-gray-900 dark:hover:text-white"
+                          className={`block text-gray-800 dark:text-gray-100 truncate transition duration-150 ${pathname === "/dashboard" || pathname.includes("dashboard") ? "" : "hover:text-gray-900 dark:hover:text-white"
                             }`}
                           onClick={(e) => {
                             e.preventDefault();
@@ -199,7 +199,7 @@ function Sidebar({
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center">
-                              <svg className={`shrink-0 fill-current ${pathname === "/" || pathname.includes("dashboard") ? 'text-violet-500' : 'text-gray-400 dark:text-gray-500'}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+                              <svg className={`shrink-0 fill-current ${pathname === "/dashboard" || pathname.includes("dashboard") ? 'text-violet-500' : 'text-gray-400 dark:text-gray-500'}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
                                 <path d="M5.936.278A7.983 7.983 0 0 1 8 0a8 8 0 1 1-8 8c0-.722.104-1.413.278-2.064a1 1 0 1 1 1.932.516A5.99 5.99 0 0 0 2 8a6 6 0 1 0 6-6c-.53 0-1.045.076-1.548.21A1 1 0 1 1 5.936.278Z" />
                                 <path d="M6.068 7.482A2.003 2.003 0 0 0 8 10a2 2 0 1 0-.518-3.932L3.707 2.293a1 1 0 0 0-1.414 1.414l3.775 3.775Z" />
                               </svg>
@@ -220,7 +220,7 @@ function Sidebar({
                             <li className="mb-1 last:mb-0">
                               <NavLink
                                 end
-                                to="/"
+                                to="/dashboard"
                                 className={({ isActive }) =>
                                   "block transition duration-150 truncate " + (isActive ? "text-violet-500" : "text-gray-500/90 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200")
                                 }
@@ -280,23 +280,44 @@ function Sidebar({
                                 }
                               >
                                 <span className="text-sm font-medium lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
-                                  🏡 Arılık Listesi
+                                  🏡 Tüm Arılıklar
                                 </span>
                               </NavLink>
                             </li>
+
                             <li className="mb-1 last:mb-0">
                               <NavLink
                                 end
-                                to="/hives"
+                                to="/management"
                                 className={({ isActive }) =>
                                   "block transition duration-150 truncate " + (isActive ? "text-violet-500" : "text-gray-500/90 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200")
                                 }
                               >
                                 <span className="text-sm font-medium lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
-                                  🏠 Kovan Yönetimi
+                                  🏡 Arılık Yönetim Merkezi
                                 </span>
                               </NavLink>
                             </li>
+
+                            {/* Dinamik Arılık Listesi */}
+                            {apiaries && apiaries.length > 0 && (
+                              <>
+                                {apiaries.map((apiary) => (
+                                  <li key={apiary._id} className="mb-1 last:mb-0">
+                                    <NavLink
+                                      to={`/apiaries/${apiary._id}/detail`}
+                                      className={({ isActive }) =>
+                                        "block transition duration-150 truncate " + (isActive ? "text-violet-500" : "text-gray-500/90 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200")
+                                      }
+                                    >
+                                      <span className="text-sm font-medium lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
+                                        🏠 {apiary.name}
+                                      </span>
+                                    </NavLink>
+                                  </li>
+                                ))}
+                              </>
+                            )}
                           </ul>
                         </div>
                       </React.Fragment>

@@ -5,6 +5,103 @@ import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../../contexts/AuthContext';
 import useRealTimeData from '../../hooks/useRealTimeData';
 
+// 🎨 Animasyonlu Marker CSS Stilleri
+const markerStyles = `
+  .animated-apiary-marker {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 500;
+  }
+  
+  .animated-apiary-marker:hover {
+    z-index: 1000;
+    transform: scale(1.05);
+  }
+  
+  .apiary-center {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+  }
+  
+  .animated-apiary-marker:hover .apiary-center {
+    transform: scale(1.15);
+    filter: drop-shadow(0 6px 16px rgba(0,0,0,0.3));
+  }
+  
+  .marker-tooltip {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(37, 99, 235, 0.95));
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  
+  .animated-apiary-marker:hover .marker-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-5px);
+  }
+  
+  @keyframes hive-pulse {
+    0%, 100% { 
+      transform: scale(1); 
+      opacity: 1; 
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+    }
+    50% { 
+      transform: scale(1.4); 
+      opacity: 0.8; 
+      box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+    }
+  }
+  
+  @keyframes connection-flow {
+    0% {
+      stroke-dashoffset: 0;
+      opacity: 0.7;
+    }
+    50% {
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: -8;
+      opacity: 0.7;
+    }
+  }
+  
+  @keyframes status-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  
+  .hive-dot {
+    animation: hive-pulse 2s infinite;
+    animation-fill-mode: both;
+  }
+  
+  .connection-lines line {
+    animation: connection-flow 2s linear infinite;
+  }
+  
+  .status-light {
+    animation: status-blink 1.5s infinite;
+  }
+  
+  .leaflet-popup-content-wrapper {
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  }
+  
+  .leaflet-popup-tip {
+    border-top-color: white;
+  }
+`;
+
+// Stilleri DOM'a ekle
+if (typeof document !== 'undefined' && !document.getElementById('animated-marker-styles')) {
+  const styleSheet = document.createElement('style');
+  styleSheet.id = 'animated-marker-styles';
+  styleSheet.textContent = markerStyles;
+  document.head.appendChild(styleSheet);
+}
+
 /**
  * DashboardCard12 - Kovan Dijital İkiz ve Lokasyon Haritası
  * 
@@ -313,19 +410,193 @@ function DashboardCard12() {
     return { text: 'Disconnected', class: 'bg-gray-500' };
   };
 
-  // 🗺️ Arılık ikonu oluştur (bağlantı durumuna göre renkli)
-  const createApiaryIcon = (apiary) => {
+  // 🗺️ Gelişmiş Animasyonlu Arılık İkonu (Kovan Sayısına Göre)
+  const createAnimatedApiaryIcon = (apiary) => {
     const iconColor = getMarkerColor(apiary);
+    const stats = apiaryStats[apiary._id];
+    const hiveCount = stats ? stats.total : 0;
+    const connectedCount = stats ? stats.live + stats.recent : 0;
+    const disconnectedCount = hiveCount - connectedCount;
 
-    return new L.Icon({
-      iconUrl: `data:image/svg+xml;base64,${btoa(`
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="${iconColor}" width="32" height="32">
-          <path d="M16 2L18 10L26 12L18 14L16 22L14 14L6 12L14 10L16 2Z"/>
-          <circle cx="16" cy="16" r="4" fill="white"/>
-        </svg>
-      `)}`,
+    // Kovan pozisyonları (saat yönünde daire şeklinde)
+    const getHivePositions = (count) => {
+      const positions = [];
+      const radius = 14;
+      const angleStep = (2 * Math.PI) / Math.max(count, 1);
+
+      for (let i = 0; i < count; i++) {
+        const angle = i * angleStep - Math.PI / 2; // Üstten başla
+        const x = 16 + radius * Math.cos(angle);
+        const y = 16 + radius * Math.sin(angle);
+        positions.push({
+          x,
+          y,
+          angle: angle * 180 / Math.PI,
+          isConnected: i < connectedCount
+        });
+      }
+      return positions;
+    };
+
+    const hivePositions = getHivePositions(hiveCount);
+
+    return new L.DivIcon({
+      className: 'animated-apiary-marker',
+      html: `
+        <div class="relative w-8 h-8">
+          <!-- Ana Arılık İkonu (3D Benzeri Arı Kovanı) -->
+          <div class="apiary-center absolute inset-0">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" class="drop-shadow-lg">
+              <!-- Kovan Gövdesi (Gradient Efekt) -->
+              <defs>
+                <linearGradient id="hiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color:${iconColor};stop-opacity:1" />
+                  <stop offset="100%" style="stop-color:${iconColor}dd;stop-opacity:1" />
+                </linearGradient>
+                <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.3"/>
+                </filter>
+              </defs>
+              
+              <!-- Kovan Ana Yapısı -->
+              <rect x="9" y="7" width="14" height="18" rx="3" fill="url(#hiveGrad)" 
+                    stroke="white" stroke-width="1.5" filter="url(#shadow)"/>
+              
+              <!-- Kovan Katmanları (Bal Peteği Efekti) -->
+              <rect x="10" y="9" width="12" height="2.5" fill="rgba(255,255,255,0.4)" rx="1"/>
+              <rect x="10" y="13" width="12" height="2.5" fill="rgba(255,255,255,0.3)" rx="1"/>
+              <rect x="10" y="17" width="12" height="2.5" fill="rgba(255,255,255,0.4)" rx="1"/>
+              <rect x="10" y="21" width="12" height="2.5" fill="rgba(255,255,255,0.3)" rx="1"/>
+              
+              <!-- Çatı (3D Efekt) -->
+              <polygon points="16,3 7,7 25,7" fill="#D97706" stroke="white" stroke-width="1"/>
+              <polygon points="16,3 7,7 16,5" fill="#F59E0B" opacity="0.7"/>
+              
+              <!-- Giriş Kapısı -->
+              <ellipse cx="16" cy="23" rx="2" ry="1.5" fill="#1F2937"/>
+              <ellipse cx="16" cy="22.5" rx="1.5" ry="1" fill="#374151"/>
+              
+              <!-- Durum Işığı (Bağlantı Durumuna Göre) -->
+              <circle cx="21" cy="5" r="2.5" fill="${connectedCount > 0 ? '#22C55E' : '#EF4444'}" 
+                      stroke="white" stroke-width="1" class="status-light"/>
+              
+              <!-- Anten -->
+              <line x1="16" y1="3" x2="16" y2="1" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="16" cy="1" r="1" fill="#9CA3AF"/>
+            </svg>
+          </div>
+          
+          ${hiveCount > 0 ? `
+            <!-- Kovan Göstergeleri (Etrafında Dağılım) -->
+            <div class="hive-indicators absolute inset-0">
+              ${hivePositions.map((pos, i) => `
+                <div class="hive-dot absolute" style="
+                  left: ${pos.x - 3}px;
+                  top: ${pos.y - 3}px;
+                  width: 6px;
+                  height: 6px;
+                  background: ${pos.isConnected ?
+          'linear-gradient(45deg, #22C55E, #16A34A)' :
+          'linear-gradient(45deg, #6B7280, #4B5563)'};
+                  border-radius: 50%;
+                  border: 1.5px solid white;
+                  animation-delay: ${i * 0.15}s;
+                  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                  z-index: 10;
+                "></div>
+              `).join('')}
+            </div>
+            
+            <!-- Bağlantı Çizgileri (Animasyonlu) -->
+            <svg class="connection-lines absolute inset-0" style="width: 32px; height: 32px; pointer-events: none;">
+              ${hivePositions.map((pos, i) => `
+                <line x1="16" y1="16" x2="${pos.x}" y2="${pos.y}" 
+                      stroke="${pos.isConnected ? '#22C55E' : '#6B7280'}" 
+                      stroke-width="1.5" 
+                      stroke-dasharray="3,3"
+                      opacity="0.8"
+                      style="animation-delay: ${i * 0.1}s"/>
+              `).join('')}
+            </svg>
+          ` : ''}
+          
+          <!-- Kovan Sayısı Badge (Büyütülmüş) -->
+          ${hiveCount > 0 ? `
+            <div class="hive-count-badge absolute -top-2 -right-2" style="
+              background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+              color: white;
+              border-radius: 50%;
+              width: 18px;
+              height: 18px;
+              font-size: 11px;
+              font-weight: bold;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border: 2px solid white;
+              box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+              z-index: 20;
+              transition: transform 0.3s ease;
+            ">${hiveCount}</div>
+          ` : ''}
+          
+          <!-- Bağlantı Durumu Mini Badge -->
+          ${connectedCount > 0 ? `
+            <div class="connection-badge absolute -bottom-1 -left-1" style="
+              background: linear-gradient(135deg, #22C55E, #16A34A);
+              color: white;
+              border-radius: 50%;
+              width: 12px;
+              height: 12px;
+              font-size: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border: 1.5px solid white;
+              box-shadow: 0 1px 4px rgba(34, 197, 94, 0.4);
+              z-index: 20;
+            ">📡</div>
+          ` : ''}
+          
+          <!-- Hover Detay Tooltip (Gelişmiş) -->
+          <div class="marker-tooltip absolute bottom-10 left-1/2 transform -translate-x-1/2 opacity-0 transition-all duration-300 pointer-events-none z-50" style="
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(37, 99, 235, 0.95));
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            white-space: nowrap;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+            min-width: 180px;
+          ">
+            <div class="font-bold text-sm mb-1">${apiary.name}</div>
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span>🏠 Toplam Kovan:</span>
+                <span class="font-semibold">${hiveCount}</span>
+              </div>
+              <div class="flex justify-between">
+                <span>📡 Bağlı:</span>
+                <span class="font-semibold text-green-300">${connectedCount}</span>
+              </div>
+              ${disconnectedCount > 0 ? `
+                <div class="flex justify-between">
+                  <span>⚠️ Kesik:</span>
+                  <span class="font-semibold text-red-300">${disconnectedCount}</span>
+                </div>
+              ` : ''}
+              <div class="border-t border-white/20 pt-1 mt-1">
+                <div class="text-xs opacity-90">📍 ${apiary.location?.city || 'Konum belirsiz'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `,
       iconSize: [32, 32],
-      iconAnchor: [16, 16]
+      iconAnchor: [16, 16],
+      popupAnchor: [0, -20]
     });
   };
 
@@ -684,26 +955,61 @@ function DashboardCard12() {
                       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     />
 
-                    {/* Seçili Arılık Marker'ı */}
+                    {/* Seçili Arılık Marker'ı - Animasyonlu */}
                     {currentApiary.location?.coordinates?.latitude && currentApiary.location?.coordinates?.longitude ? (
                       <Marker
                         key={currentApiary._id}
                         position={[currentApiary.location.coordinates.latitude, currentApiary.location.coordinates.longitude]}
-                        icon={createApiaryIcon(currentApiary)}
+                        icon={createAnimatedApiaryIcon(currentApiary)}
                       >
                         <Popup>
-                          <div className="text-center">
-                            <h4 className="font-bold">{currentApiary.name || `Arılık ${currentApiary._id.slice(-4)}`}</h4>
-                            <p className="text-sm">{apiaryHives.length} kovan</p>
-                            <p className="text-sm">{apiaryHives.filter(h => h.sensor?.isConnected).length} aktif</p>
-                            {currentApiary.location?.address && <p className="text-xs text-gray-600">{currentApiary.location.address}</p>}
+                          <div className="text-center min-w-[200px]">
+                            <h4 className="font-bold text-lg mb-2">{currentApiary.name || `Arılık ${currentApiary._id.slice(-4)}`}</h4>
 
-                            {/* 📶 Bağlantı durumu badge'i */}
-                            <div className="mt-2">
-                              <span className={`inline-block px-2 py-1 text-xs rounded-full text-white ${getConnectionBadge(currentApiary).class}`}>
-                                {getConnectionBadge(currentApiary).text}
+                            {/* Kovan İstatistikleri */}
+                            <div className="grid grid-cols-2 gap-2 mb-3">
+                              <div className="bg-blue-50 p-2 rounded">
+                                <div className="text-xl font-bold text-blue-600">{apiaryHives.length}</div>
+                                <div className="text-xs text-blue-500">Toplam Kovan</div>
+                              </div>
+                              <div className="bg-green-50 p-2 rounded">
+                                <div className="text-xl font-bold text-green-600">{apiaryHives.filter(h => h.sensor?.isConnected).length}</div>
+                                <div className="text-xs text-green-500">Aktif Kovan</div>
+                              </div>
+                            </div>
+
+                            {/* Lokasyon Bilgisi */}
+                            {currentApiary.location?.address && (
+                              <p className="text-xs text-gray-600 mb-2">📍 {currentApiary.location.address}</p>
+                            )}
+                            {currentApiary.location?.city && (
+                              <p className="text-xs text-gray-600 mb-2">🏙️ {currentApiary.location.city}</p>
+                            )}
+
+                            {/* Bağlantı Durumu Badge'i */}
+                            <div className="flex justify-center">
+                              <span className={`inline-block px-3 py-1 text-xs rounded-full text-white ${getConnectionBadge(currentApiary).class}`}>
+                                📶 {getConnectionBadge(currentApiary).text}
                               </span>
                             </div>
+
+                            {/* Kovan Listesi Önizlemesi */}
+                            {apiaryHives.length > 0 && (
+                              <div className="mt-3 p-2 bg-gray-50 rounded">
+                                <div className="text-xs font-semibold mb-1">Son Güncellenen Kovanlar:</div>
+                                <div className="space-y-1">
+                                  {apiaryHives.slice(0, 3).map(hive => (
+                                    <div key={hive._id} className="flex justify-between text-xs">
+                                      <span>🏠 {hive.name}</span>
+                                      <span className={`w-2 h-2 rounded-full ${hive.sensor?.isConnected ? 'bg-green-400' : 'bg-gray-400'}`}></span>
+                                    </div>
+                                  ))}
+                                  {apiaryHives.length > 3 && (
+                                    <div className="text-xs text-gray-500">+{apiaryHives.length - 3} daha...</div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </Popup>
                       </Marker>

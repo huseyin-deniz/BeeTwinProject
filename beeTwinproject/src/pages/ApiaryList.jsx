@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import ApiService from '../services/api';
 
 import Sidebar from '../partials/Sidebar';
 import Header from '../partials/Header';
@@ -8,7 +9,20 @@ import Header from '../partials/Header';
 function ApiaryList() {
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const { user, userProfile, apiaries, loading, isAuthenticated, isBeekeeper } = useAuth();
+    const { user, userProfile, apiaries, loading, isAuthenticated, isBeekeeper, refreshApiaries } = useAuth();
+
+    // Modal state
+    const [showAddModal, setShowAddModal] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Form state
+    const [newApiaryForm, setNewApiaryForm] = useState({
+        name: '',
+        location: '',
+        latitude: '',
+        longitude: '',
+        description: ''
+    });
 
     // Authentication kontrolü
     useEffect(() => {
@@ -16,6 +30,61 @@ function ApiaryList() {
             navigate('/');
         }
     }, [isAuthenticated, loading, navigate]);
+
+    // Form input handler
+    const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setNewApiaryForm(prev => ({
+            ...prev,
+            [name]: value
+        }));
+    };
+
+    // Form reset
+    const resetForm = () => {
+        setNewApiaryForm({
+            name: '',
+            location: '',
+            latitude: '',
+            longitude: '',
+            description: ''
+        });
+    };
+
+    // Add new apiary handler
+    const handleAddApiary = async (e) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+
+        try {
+            const apiaryData = {
+                ...newApiaryForm,
+                latitude: newApiaryForm.latitude ? parseFloat(newApiaryForm.latitude) : null,
+                longitude: newApiaryForm.longitude ? parseFloat(newApiaryForm.longitude) : null
+            };
+
+            const result = await ApiService.createApiary(apiaryData);
+
+            if (result.success) {
+                alert('Arılık başarıyla eklendi!');
+                setShowAddModal(false);
+                resetForm();
+                await refreshApiaries(); // AuthContext'ten gelen refresh fonksiyonu
+            } else {
+                alert('Hata: ' + (result.error || 'Bilinmeyen hata'));
+            }
+        } catch (error) {
+            console.error('Arılık ekleme hatası:', error);
+            alert('Arılık eklenirken hata oluştu: ' + error.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    // Navigate to apiary detail
+    const handleApiaryClick = (apiaryId) => {
+        navigate(`/apiaries/${apiaryId}/detail`);
+    };
 
     if (loading) {
         return (
@@ -54,7 +123,10 @@ function ApiaryList() {
 
                             {/* Add new apiary button */}
                             <div className="grid grid-flow-col sm:auto-cols-max justify-start sm:justify-end gap-2">
-                                <button className="btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white">
+                                <button
+                                    onClick={() => setShowAddModal(true)}
+                                    className="btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white"
+                                >
                                     <svg className="fill-current shrink-0 xs:hidden" width="16" height="16" viewBox="0 0 16 16">
                                         <path d="M15 7H9V1c0-.6-.4-1-1-1S7 .4 7 1v6H1c-.6 0-1 .4-1 1s.4 1 1 1h6v6c0 .6.4 1 1 1s1-.4 1-1V9h6c.6 0 1-.4 1-1s-.4-1-1-1z" />
                                     </svg>
@@ -67,7 +139,11 @@ function ApiaryList() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                             {apiaries && apiaries.length > 0 ? (
                                 apiaries.map((apiary) => (
-                                    <div key={apiary._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                                    <div
+                                        key={apiary._id}
+                                        onClick={() => handleApiaryClick(apiary._id)}
+                                        className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:scale-105"
+                                    >
 
                                         {/* Apiary Header */}
                                         <div className="bg-gradient-to-r from-amber-500 to-orange-600 p-4">
@@ -121,15 +197,21 @@ function ApiaryList() {
                                             <div className="flex space-x-2">
                                                 <button
                                                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm py-2 px-3 rounded-lg transition-colors"
-                                                    onClick={() => navigate(`/apiaries/${apiary._id}`)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        navigate(`/apiaries/${apiary._id}/detail`);
+                                                    }}
                                                 >
-                                                    Detaylar
+                                                    📊 Detay
                                                 </button>
                                                 <button
                                                     className="flex-1 bg-amber-600 hover:bg-amber-700 text-white text-sm py-2 px-3 rounded-lg transition-colors"
-                                                    onClick={() => navigate(`/apiaries/${apiary._id}/edit`)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        navigate(`/apiaries/${apiary._id}/hives`);
+                                                    }}
                                                 >
-                                                    Düzenle
+                                                    🐝 Kovanlar
                                                 </button>
                                             </div>
                                         </div>
@@ -150,7 +232,10 @@ function ApiaryList() {
                                         <p className="text-gray-500 dark:text-gray-400 mb-6">
                                             İlk arılığınızı ekleyerek başlayın
                                         </p>
-                                        <button className="btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white">
+                                        <button
+                                            onClick={() => setShowAddModal(true)}
+                                            className="btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white"
+                                        >
                                             İlk Arılığı Ekle
                                         </button>
                                     </div>
@@ -160,6 +245,129 @@ function ApiaryList() {
                     </div>
                 </main>
             </div>
+
+            {/* Add Apiary Modal */}
+            {showAddModal && (
+                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+                    <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white dark:bg-gray-800">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                                🏡 Yeni Arılık Ekle
+                            </h3>
+                            <button
+                                onClick={() => {
+                                    setShowAddModal(false);
+                                    resetForm();
+                                }}
+                                className="text-gray-400 hover:text-gray-600"
+                            >
+                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleAddApiary}>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                        Arılık Adı *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="name"
+                                        value={newApiaryForm.name}
+                                        onChange={handleInputChange}
+                                        className="form-input w-full border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                                        placeholder="Arılık adını girin"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                        Konum/Adres
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="location"
+                                        value={newApiaryForm.location}
+                                        onChange={handleInputChange}
+                                        className="form-input w-full border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                                        placeholder="Arılık konumunu girin"
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Enlem (Latitude)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            name="latitude"
+                                            value={newApiaryForm.latitude}
+                                            onChange={handleInputChange}
+                                            className="form-input w-full border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                                            placeholder="Örn: 41.169781"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Boylam (Longitude)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            name="longitude"
+                                            value={newApiaryForm.longitude}
+                                            onChange={handleInputChange}
+                                            className="form-input w-full border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                                            placeholder="Örn: 29.563522"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                        Açıklama
+                                    </label>
+                                    <textarea
+                                        name="description"
+                                        value={newApiaryForm.description}
+                                        onChange={handleInputChange}
+                                        rows="3"
+                                        className="form-textarea w-full border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
+                                        placeholder="Arılık hakkında açıklama"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end space-x-3 mt-6">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowAddModal(false);
+                                        resetForm();
+                                    }}
+                                    className="btn border-gray-200 dark:border-gray-700/60 hover:border-gray-300 dark:hover:border-gray-600 text-gray-800 dark:text-gray-300"
+                                    disabled={isSubmitting}
+                                >
+                                    İptal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="btn bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white"
+                                >
+                                    {isSubmitting ? 'Ekleniyor...' : 'Arılık Ekle'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

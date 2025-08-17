@@ -59,9 +59,11 @@ const HiveHardwareMappingForm = ({ apiaries, setApiaries, tempUserId = null }) =
                     address: '58',
                     routerId: '', // Manuel giriş için boş
                     sensors: [
-                        { sensorType: 'smoke', sensorName: 'Duman Seviyesi', unit: 'ppm', sensorId: '' },
-                        { sensorType: 'lpg', sensorName: 'LPG Seviyesi', unit: 'ppm', sensorId: '' },
-                        { sensorType: 'gasLevel', sensorName: 'Genel Gaz', unit: 'ppm', sensorId: '' }
+                        { sensorType: 'hydrogen', sensorName: 'Hidrojen (HC)', unit: 'ppm', sensorId: '' },
+                        { sensorType: 'lpg', sensorName: 'LPG (LC)', unit: 'ppm', sensorId: '' },
+                        { sensorType: 'carbon_monoxide', sensorName: 'Karbon Monoksit (CC)', unit: 'ppm', sensorId: '' },
+                        { sensorType: 'alcohol', sensorName: 'Alkol (AC)', unit: 'ppm', sensorId: '' },
+                        { sensorType: 'propane', sensorName: 'Propan (PC)', unit: 'ppm', sensorId: '' }
                     ],
                     icon: '🔥',
                     color: 'bg-red-100 text-red-800'
@@ -241,7 +243,7 @@ const HiveHardwareMappingForm = ({ apiaries, setApiaries, tempUserId = null }) =
                                             🏡 {apiary.name || `Arılık ${apiaryIndex + 1}`}
                                         </h4>
                                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                                            📍 {apiary.location} • 🏠 {apiary.hiveCount || 0} kovan
+                                            📍 {typeof apiary.location === 'string' ? apiary.location : apiary.location?.address || 'Konum belirtilmemiş'} • 🏠 {apiary.hiveCount || 0} kovan
                                         </p>
                                     </div>
                                     <button

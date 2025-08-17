@@ -41,32 +41,53 @@ def find_serial_port():
         print("❌ Hiç COM port bulunamadı!")
         print("💡 LoRa E32 modülünüzün bilgisayara bağlı olduğundan emin olun")
         return None
-        
-    # Otomatik olarak ilk portu seç
-    selected_port = ports[0].device
-    print(f"📡 Otomatik seçilen: {selected_port}")
-    return selected_port
+    
+    # Manuel port seçimi
+    while True:
+        try:
+            choice = input(f"\nHangi portu kullanmak istiyorsunuz? (1-{len(ports)}): ")
+            port_index = int(choice) - 1
+            if 0 <= port_index < len(ports):
+                selected_port = ports[port_index].device
+                print(f"📡 Seçilen: {selected_port} - {ports[port_index].description}")
+                return selected_port
+            else:
+                print(f"❌ Geçersiz seçim. 1-{len(ports)} arası bir sayı girin.")
+        except ValueError:
+            print("❌ Geçersiz giriş. Lütfen bir sayı girin.")
+        except KeyboardInterrupt:
+            print("\n❌ İptal edildi.")
+            return None
 
 def parse_text_data(line):
     """Text formatındaki veriyi parse et: RID:107; SID:1013; WT: 25.83"""
     try:
-        # RID:107; SID:1013; WT: 25.83 formatını parse et
+        # Eğer mesajda "RID:" var ise, RID:'dan başlayan kısmı al
         if 'RID:' in line and 'SID:' in line:
-            parts = line.strip().split(';')
+            # "📡 Gönderildi: RID:110; SID:1009; HC: 59.69" → "RID:110; SID:1009; HC: 59.69"
+            rid_start = line.find('RID:')
+            if rid_start != -1:
+                data_line = line[rid_start:]  # "RID:110; SID:1009; HC: 59.69"
+            else:
+                data_line = line
+            
+            parts = data_line.strip().split(';')
             
             # RID kısmını parse et
-            rid_part = parts[0].strip()  # "RID:107"
-            router_id = rid_part.split(':')[1].strip()  # "107"
+            rid_part = parts[0].strip()  # "RID:110"
+            router_id = rid_part.split(':')[1].strip()  # "110"
             
-            # SID kısmını parse et
-            sid_part = parts[1].strip()  # " SID:1013"
-            sensor_id = sid_part.split(':')[1].strip()  # "1013"
+            # SID kısmını parse et  
+            sid_part = parts[1].strip()  # " SID:1009"
+            sensor_id = sid_part.split(':')[1].strip()  # "1009"
             
             # Data kısmını parse et
-            data_part = parts[2].strip()  # " WT: 25.83"
+            data_part = parts[2].strip()  # " HC: 59.69"
             data_split = data_part.split(':')
-            data_key = data_split[0].strip()  # "WT"
-            data_value = float(data_split[1].strip())  # 25.83
+            data_key = data_split[0].strip()  # "HC"
+            data_value = float(data_split[1].strip())  # 59.69
+            
+            print(f"🔍 Parse Success: Router={router_id}, Sensor={sensor_id}, {data_key}={data_value}")
             
             return {
                 'router': router_id,
@@ -77,6 +98,37 @@ def parse_text_data(line):
     except Exception as e:
         print(f"❌ Text parse hatası: {e}")
         print(f"   Line: {line}")
+        print(f"   Parts: {parts if 'parts' in locals() else 'N/A'}")
+    return None
+
+def parse_binary_payload(data):
+    """Router 110 için binary payload parse et (Arduino struct Payload formatı)"""
+    try:
+        import struct
+        
+        # Arduino Payload struct'ı: 
+        # char router[4], char sensor[5], char dataKey[4], float dataValue
+        # Toplam: 4 + 5 + 4 + 4 = 17 byte
+        if len(data) >= 17:
+            # Struct formatı: 4s 5s 4s f (s=string, f=float)
+            router_bytes, sensor_bytes, key_bytes, value = struct.unpack('4s5s4sf', data[:17])
+            
+            # Null karakterleri temizle
+            router_id = router_bytes.decode('ascii').rstrip('\x00')
+            sensor_id = sensor_bytes.decode('ascii').rstrip('\x00')
+            data_key = key_bytes.decode('ascii').rstrip('\x00')
+            
+            print(f"🔍 Binary Parse: Router={router_id}, Sensor={sensor_id}, Key={data_key}, Value={value:.2f}")
+            
+            return {
+                'router': router_id,
+                'sensor': sensor_id, 
+                'data_key': data_key,
+                'data_value': value
+            }
+    except Exception as e:
+        print(f"❌ Binary parse hatası: {e}")
+        print(f"   Data length: {len(data)} bytes")
     return None
 
 def update_router_cache(payload):
@@ -99,6 +151,12 @@ def update_router_cache(payload):
         # Router 108 (MICS-4514)
         'CO': 'co',
         'NO': 'no',
+        # Router 110 (MQ-2 Gaz Sensörü) - YENİ EKLENEN!
+        'HC': 'hydrogen',      # H2 - Hidrojen
+        'LC': 'lpg',          # LPG - Sıvılaştırılmış Petrol Gazı  
+        'CC': 'carbon_monoxide', # CO - Karbon Monoksit
+        'AC': 'alcohol',      # Alkol
+        'PC': 'propane',      # Propan
         # Router 109+ (Genişletilebilir)
         'WG': 'weight',
         'VB': 'vibration',
@@ -127,6 +185,65 @@ def send_to_backend(payload):
     # Router cache'ini güncelle
     update_router_cache(payload)
     
+    # 🔥 ROUTER 110 ÖZEL İŞLEMİ: Multi-gas sensör için batch gönderim
+    if router_id == '110':
+        # MQ2 multi-gas sensör için 5 gaz değerinin toplanmasını bekle
+        mq2_gases = ['hydrogen', 'lpg', 'carbon_monoxide', 'alcohol', 'propane']
+        current_cache = router_data_cache.get(router_id, {})
+        
+        # Kaç gaz değeri toplandı?
+        collected_gases = {k: v for k, v in current_cache.items() if k in mq2_gases and v is not None}
+        
+        print(f"🔥 Router 110 MQ2 Status: {len(collected_gases)}/5 gases collected")
+        print(f"   Collected: {list(collected_gases.keys())}")
+        
+        # Eğer 5 gaz da toplandıysa, tek batch POST gönder
+        if len(collected_gases) >= 5:
+            print(f"✅ Router 110: All 5 gases ready, sending batch POST...")
+            
+            api_data = {
+                "deviceId": device_id,
+                "routerId": router_id,
+                "sensorId": sensor_id,
+                "batteryLevel": 85,
+                "signalStrength": -65,
+                "timestamp": datetime.now().isoformat(),
+                "sensorData": collected_gases  # 🔥 Tüm gazları tek seferde gönder
+            }
+            
+            print(f"📤 Router 110 Batch POST: {collected_gases}")
+            
+            try:
+                response = requests.post(
+                    BACKEND_URL, 
+                    json=api_data, 
+                    headers={'Content-Type': 'application/json'},
+                    timeout=10
+                )
+                
+                if response.status_code == 200:
+                    print(f"✅ Router 110 batch verisi backend'e başarıyla gönderildi!")
+                    # Cache'i temizle
+                    for gas in mq2_gases:
+                        if gas in router_data_cache[router_id]:
+                            router_data_cache[router_id][gas] = None
+                else:
+                    print(f"⚠️ Router 110 Backend hata: HTTP {response.status_code}")
+                    
+            except Exception as e:
+                print(f"❌ Router 110 Backend gönderim hatası: {e}")
+                
+            return  # Batch gönderim yaptık, normal gönderime gerek yok
+        else:
+            print(f"⏳ Router 110: Waiting for more gases... ({len(collected_gases)}/5)")
+            return  # Henüz tüm gazlar toplanmadı, bekle
+    data_key = payload['data_key']
+    value = payload['data_value']
+    device_id = f"BT{router_id}"
+    
+    # Router cache'ini güncelle
+    update_router_cache(payload)
+    
     # Backend API formatı - Router ve Sensor ID ayrı ayrı gönder
     api_data = {
         "deviceId": device_id,
@@ -146,11 +263,18 @@ def send_to_backend(payload):
         "PR": "pressure",
         "AL": "altitude",
         
-        # Gaz sensörleri
+        # Gaz sensörleri (Router 108 - MICS-4514)
         "CO": "co",
         "NO": "no2",
         "GS": "gas_level",
         "LPG": "lpg_level",
+        
+        # MQ-2 Gaz sensörleri (Router 110) - YENİ EKLENEN!
+        "HC": "hydrogen",        # H2 - Hidrojen
+        "LC": "lpg",            # LPG - Sıvılaştırılmış Petrol Gazı
+        "CC": "carbon_monoxide", # CO - Karbon Monoksit  
+        "AC": "alcohol",        # Alkol
+        "PC": "propane",        # Propan
         
         # Fiziksel sensörler
         "WG": "weight",

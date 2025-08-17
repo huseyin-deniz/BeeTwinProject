@@ -1,375 +1,452 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import ApiService from '../services/api';
 
 /**
- * Dinamik Router Kovan Kayıt Formu
- * Her kullanıcı ve kovan için benzersiz Router ID'leri oluşturur
+ * Kovan Router Tanımlama Sistemi
+ * Her kovan için 4 router tanımlar ve yönetir
  */
 const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
-    const [expandedApiary, setExpandedApiary] = useState(null);
-    const [expandedHive, setExpandedHive] = useState(null);
-    const [expandedRouter, setExpandedRouter] = useState(null);
+    const [selectedApiaryIndex, setSelectedApiaryIndex] = useState(null);
+    const [selectedHiveIndex, setSelectedHiveIndex] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [allRouters, setAllRouters] = useState([]);
+    const [showAddRouter, setShowAddRouter] = useState(false);
+    const [newRouter, setNewRouter] = useState({
+        routerId: '',
+        sensorId: '',
+        sensorType: 'BMP280',
+        description: ''
+    });
+    const [message, setMessage] = useState('');
+    const token = localStorage.getItem('token');
 
-    // Benzersiz Router ID üretici
-    const generateUniqueRouterId = (userId, apiaryIndex, hiveIndex, routerIndex) => {
-        // Format: U{userId}A{apiaryIndex}H{hiveIndex}R{routerIndex}
-        const shortUserId = userId.slice(-4); // Son 4 karakter
-        return `${100 + apiaryIndex * 20 + hiveIndex * 4 + routerIndex}`; // 100, 101, 102, 103, 104, 105, etc.
-    };
+    // Tüm router'ları yükle
+    const loadAllRouters = async () => {
+        console.log('🔄 Loading all routers...');
 
-    // Benzersiz Sensor ID üretici  
-    const generateUniqueSensorId = (routerId) => {
-        return `${parseInt(routerId) + 1000}`; // Router 100 → Sensor 1100
-    };
+        try {
+            const response = await fetch('/api/routers', {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
 
-    // Standard router tipleri - DİNAMİK ID'ler
-    const getStandardRouters = (userId, apiaryIndex, hiveIndex) => [
-        {
-            id: 'router-1',
-            name: 'Router 1 - BMP280',
-            type: 'bmp280',
-            description: 'Sıcaklık, Basınç, Nem, Yükseklik Sensörü',
-            address: '41',
-            routerId: generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 0),
-            sensorId: generateUniqueSensorId(generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 0)),
-            sensors: [
-                { id: 'temp', name: 'Sıcaklık', unit: '°C' },
-                { id: 'pressure', name: 'Basınç', unit: 'hPa' },
-                { id: 'humidity', name: 'Nem', unit: '%' },
-                { id: 'altitude', name: 'Yükseklik', unit: 'm' }
-            ],
-            icon: '🌡️',
-            color: 'bg-green-100 text-green-800'
-        },
-        {
-            id: 'router-2',
-            name: 'Router 2 - MICS-4514',
-            type: 'mics4514',
-            description: 'Hava Kalitesi Sensörü',
-            address: '52',
-            routerId: generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 1),
-            sensorId: generateUniqueSensorId(generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 1)),
-            sensors: [
-                { id: 'co', name: 'CO Seviyesi', unit: 'ppm' },
-                { id: 'no2', name: 'NO2 Seviyesi', unit: 'ppm' }
-            ],
-            icon: '💨',
-            color: 'bg-purple-100 text-purple-800'
-        },
-        {
-            id: 'router-3',
-            name: 'Router 3 - Load Cell',
-            type: 'loadcell',
-            description: 'Ağırlık Sensörü',
-            address: '66',
-            routerId: generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 2),
-            sensorId: generateUniqueSensorId(generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 2)),
-            sensors: [
-                { id: 'weight', name: 'Kovan Ağırlığı', unit: 'kg' },
-                { id: 'deltaWeight', name: 'Ağırlık Değişimi', unit: 'kg' }
-            ],
-            icon: '⚖️',
-            color: 'bg-orange-100 text-orange-800'
-        },
-        {
-            id: 'router-4',
-            name: 'Router 4 - MQ2',
-            type: 'mq2',
-            description: 'Gaz/Duman Sensörü',
-            address: '58',
-            routerId: generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 3),
-            sensorId: generateUniqueSensorId(generateUniqueRouterId(userId, apiaryIndex, hiveIndex, 3)),
-            sensors: [
-                { id: 'smoke', name: 'Duman Seviyesi', unit: 'ppm' },
-                { id: 'lpg', name: 'LPG Seviyesi', unit: 'ppm' },
-                { id: 'gasLevel', name: 'Genel Gaz', unit: 'ppm' }
-            ],
-            icon: '🔥',
-            color: 'bg-red-100 text-red-800'
-        }
-    ];
-
-    // Kovan ekleme
-    const addHiveToApiary = (apiaryIndex) => {
-        if (!userId) {
-            alert('Kullanıcı girişi gereklidir!');
-            return;
-        }
-
-        const updatedApiaries = [...apiaries];
-        if (!updatedApiaries[apiaryIndex].hives) {
-            updatedApiaries[apiaryIndex].hives = [];
-        }
-
-        const maxHives = updatedApiaries[apiaryIndex].hiveCount || 0;
-        const currentHives = updatedApiaries[apiaryIndex].hives.length;
-
-        if (currentHives >= maxHives) {
-            alert(`Bu arılıkta maksimum ${maxHives} kovan tanımlanabilir.`);
-            return;
-        }
-
-        // Dinamik router ID'leri ile kovan oluştur
-        const standardRouters = getStandardRouters(userId, apiaryIndex, currentHives);
-
-        const newHive = {
-            name: `Kovan ${currentHives + 1}`,
-            hiveNumber: currentHives + 1,
-            hiveType: 'langstroth',
-            description: '',
-            hardware: {
-                coordinatorAddress: '34',
-                channel: 23,
-                routers: standardRouters.map(routerTemplate => ({
-                    routerType: routerTemplate.type,
-                    routerName: routerTemplate.name,
-                    address: routerTemplate.address,
-                    routerId: routerTemplate.routerId,     // DİNAMİK ID
-                    sensors: routerTemplate.sensors.map(sensor => ({
-                        sensorType: sensor.id,
-                        sensorName: sensor.name,
-                        sensorId: routerTemplate.sensorId, // DİNAMİK SENSOR ID
-                        unit: sensor.unit,
-                        isActive: true
-                    })),
-                    isActive: true,
-                    icon: routerTemplate.icon,
-                    color: routerTemplate.color
-                }))
+            if (response.ok) {
+                const result = await response.json();
+                if (result.success) {
+                    setAllRouters(result.data || []);
+                    console.log('✅ All routers loaded:', result.data?.length || 0);
+                }
             }
-        };
-
-        updatedApiaries[apiaryIndex].hives.push(newHive);
-        setApiaries(updatedApiaries);
+        } catch (error) {
+            console.error('❌ Error loading all routers:', error);
+        }
     };
 
-    // Router ID güncelleme
-    const updateRouterData = (apiaryIndex, hiveIndex, routerIndex, field, value) => {
-        const updatedApiaries = [...apiaries];
-        updatedApiaries[apiaryIndex].hives[hiveIndex].hardware.routers[routerIndex][field] = value;
-        setApiaries(updatedApiaries);
+    // Yeni router ekle
+    const addNewRouter = async () => {
+        if (!newRouter.routerId || !newRouter.sensorId) {
+            setMessage('❌ Router ID ve Sensor ID gereklidir!');
+            return;
+        }
+
+        console.log('➕ Yeni router ekliyorum:', newRouter);
+        console.log('🔑 Token mevcut:', !!token);
+        console.log('🏠 Selected apiary ID:', apiaries[selectedApiaryIndex]._id);
+        setLoading(true);
+
+        try {
+            const selectedApiaryId = apiaries[selectedApiaryIndex]._id;
+
+            const requestData = {
+                routerId: newRouter.routerId,
+                apiaryId: selectedApiaryId,
+                sensors: [{
+                    sensorId: newRouter.sensorId,
+                    sensorType: newRouter.sensorType,
+                    isActive: true
+                }],
+                description: newRouter.description,
+                isActive: true
+            };
+
+            console.log('📤 Request data:', requestData);
+
+            const response = await fetch('/api/routers', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            console.log('📡 Response status:', response.status);
+            console.log('📡 Response ok:', response.ok);
+
+            const result = await response.json();
+            console.log('📋 Response result:', result);
+
+            if (response.ok && result.success) {
+                setMessage(`✅ Router ${newRouter.routerId} başarıyla eklendi!`);
+                // Formu temizle
+                setNewRouter({
+                    routerId: '',
+                    sensorId: '',
+                    sensorType: 'BMP280',
+                    description: ''
+                });
+                setShowAddRouter(false);
+                await loadAllRouters(); // Router listesini yenile
+            } else {
+                setMessage('❌ Router eklenemedi: ' + (result.message || 'Bilinmeyen hata'));
+            }
+        } catch (error) {
+            console.error('❌ Router ekleme hatası:', error);
+            setMessage('❌ Router ekleme hatası: ' + error.message);
+        } finally {
+            setLoading(false);
+            setTimeout(() => setMessage(''), 5000);
+        }
     };
 
-    // Sensor ID güncelleme
-    const updateSensorData = (apiaryIndex, hiveIndex, routerIndex, sensorIndex, field, value) => {
-        const updatedApiaries = [...apiaries];
-        updatedApiaries[apiaryIndex].hives[hiveIndex].hardware.routers[routerIndex].sensors[sensorIndex][field] = value;
-        setApiaries(updatedApiaries);
+    // Router sil
+    const deleteRouter = async (routerId) => {
+        console.log(`🗑️ Router ${routerId}'ı siliyorum...`);
+        setLoading(true);
+
+        try {
+            const response = await fetch(`/api/routers/${routerId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                setMessage(`✅ Router ${routerId} başarıyla silindi!`);
+                await loadAllRouters();
+            } else {
+                setMessage('❌ Router silinemedi: ' + (result.message || 'Bilinmeyen hata'));
+            }
+        } catch (error) {
+            console.error('❌ Router silme hatası:', error);
+            setMessage('❌ Router silme hatası: ' + error.message);
+        } finally {
+            setLoading(false);
+            setTimeout(() => setMessage(''), 5000);
+        }
     };
 
-    // Kovan silme
-    const removeHive = (apiaryIndex, hiveIndex) => {
-        const updatedApiaries = [...apiaries];
-        updatedApiaries[apiaryIndex].hives.splice(hiveIndex, 1);
-        setApiaries(updatedApiaries);
-    };
+    // Komponent yüklendiğinde verileri çek
+    useEffect(() => {
+        loadAllRouters();
+    }, []);
 
     return (
         <div className="space-y-6">
+            {/* Debug Bilgisi */}
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded text-xs">
+                <strong>Durum:</strong> Arılık: {apiaries.length}, Router: {allRouters.length},
+                Seçili: {selectedApiaryIndex !== null ? apiaries[selectedApiaryIndex].name : 'Yok'} → {selectedHiveIndex !== null ? apiaries[selectedApiaryIndex]?.hives[selectedHiveIndex]?.name : 'Yok'}
+            </div>
+
+            {/* Header */}
             <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
                 <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-100 mb-2">
-                    🔧 Manuel Router Sistemi
+                    🔧 Kovan Router Tanımlama Sistemi
                 </h3>
                 <p className="text-blue-700 dark:text-blue-300 text-sm">
-                    Her router ve sensor için koordinatörünüzden aldığınız gerçek ID'leri manuel olarak girebilirsiniz.
-                    Bu sayede sisteminizle tam entegrasyon sağlanır.
+                    Her kovan için 4 adet router tanımlayın. Her router kendine özel Router ID ve Sensor ID'ye sahiptir.
                 </p>
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-white/50 p-2 rounded">
-                        <strong>Router ID:</strong> Koordinatörden alınan gerçek router ID'si
-                    </div>
-                    <div className="bg-white/50 p-2 rounded">
-                        <strong>Sensor ID:</strong> Router'a bağlı sensor ID'si
-                    </div>
-                    <div className="bg-white/50 p-2 rounded">
-                        <strong>Örnek Router:</strong> 100, 107, 108, 109
-                    </div>
-                    <div className="bg-white/50 p-2 rounded">
-                        <strong>Örnek Sensor:</strong> 1, 2, 3, 4
-                    </div>
+            </div>
+
+            {/* Mesaj */}
+            {message && (
+                <div className={`p-3 rounded-lg ${message.includes('✅')
+                        ? 'bg-green-50 text-green-800 border border-green-300'
+                        : 'bg-red-50 text-red-800 border border-red-300'
+                    }`}>
+                    {message}
+                </div>
+            )}
+
+            {/* Adım 1: Arılık Seçimi */}
+            <div className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-4">
+                <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                    📍 Adım 1: Arılık Seçin
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {apiaries.map((apiary, index) => (
+                        <div
+                            key={index}
+                            onClick={() => {
+                                setSelectedApiaryIndex(index);
+                                setSelectedHiveIndex(null);
+                            }}
+                            className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${selectedApiaryIndex === index
+                                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                    : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
+                                }`}
+                        >
+                            <div className="flex items-center space-x-3">
+                                <span className="text-2xl">🏠</span>
+                                <div>
+                                    <h5 className="font-semibold text-gray-900 dark:text-gray-100">
+                                        {apiary.name}
+                                    </h5>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        {apiary.hives?.length || 0} Kovan
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </div>
 
-            {/* Arılık ve Kovan Listesi */}
-            <div className="space-y-4">
-                {apiaries.map((apiary, apiaryIndex) => (
-                    <div key={apiaryIndex} className="border border-gray-200 dark:border-gray-600 rounded-lg p-4">
-                        <div className="flex items-center justify-between mb-3">
-                            <div>
-                                <h4 className="font-semibold text-gray-900 dark:text-white">
-                                    🏡 {apiary.name || `Arılık ${apiaryIndex + 1}`}
-                                </h4>
-                                <p className="text-sm text-gray-600 dark:text-gray-400">
-                                    📍 {apiary.location} • 🏠 {apiary.hiveCount || 0} kovan kapasitesi
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => setExpandedApiary(expandedApiary === apiaryIndex ? null : apiaryIndex)}
-                                className="text-amber-600 hover:text-amber-800 dark:text-amber-400"
-                            >
-                                {expandedApiary === apiaryIndex ? '📖 Kapat' : '📋 Kovanları Yönet'}
-                            </button>
+            {/* Adım 2: Kovan Seçimi */}
+            {selectedApiaryIndex !== null && (
+                <div className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-4">
+                    <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                        🏠 Adım 2: {apiaries[selectedApiaryIndex].name} - Kovan Seçin
+                    </h4>
+
+                    {apiaries[selectedApiaryIndex].hives?.length === 0 ? (
+                        <div className="text-center text-gray-500 dark:text-gray-400 py-8">
+                            <p>Bu arılıkta henüz kovan eklenmemiş</p>
                         </div>
-
-                        {/* Arılık Özet */}
-                        <div className="grid grid-cols-4 gap-4 mb-3 p-3 bg-gray-50 dark:bg-gray-700 rounded">
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                    {apiary.hives?.length || 0}
-                                </div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Tanımlı Kovan</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                                    {apiary.hives?.reduce((total, hive) =>
-                                        total + (hive.hardware?.routers?.filter(r => r.routerId).length || 0), 0
-                                    ) || 0}
-                                </div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Aktif Router</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                                    {apiary.hives?.reduce((total, hive) =>
-                                        total + (hive.hardware?.routers?.reduce((routerTotal, router) =>
-                                            routerTotal + (router.sensors?.filter(s => s.sensorId).length || 0), 0
-                                        ) || 0), 0
-                                    ) || 0}
-                                </div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Aktif Sensör</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-                                    {(apiary.hiveCount || 0) - (apiary.hives?.length || 0)}
-                                </div>
-                                <div className="text-xs text-gray-600 dark:text-gray-400">Eksik Kovan</div>
-                            </div>
-                        </div>
-
-                        {expandedApiary === apiaryIndex && (
-                            <div className="space-y-3">
-                                <div className="flex justify-between items-center">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">
-                                        Kovan Yönetimi ({apiary.hives?.length || 0}/{apiary.hiveCount || 0})
-                                    </span>
-                                    <button
-                                        onClick={() => addHiveToApiary(apiaryIndex)}
-                                        className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm"
-                                        disabled={(apiary.hives?.length || 0) >= (apiary.hiveCount || 0)}
-                                    >
-                                        🏠 Yeni Kovan Ekle
-                                    </button>
-                                </div>
-
-                                {/* Kovan Listesi */}
-                                {apiary.hives && apiary.hives.map((hive, hiveIndex) => (
-                                    <div key={hiveIndex} className="bg-gray-50 dark:bg-gray-700 p-4 rounded border">
-                                        <div className="flex items-center justify-between mb-3">
-                                            <div className="flex items-center space-x-2">
-                                                <span className="font-medium text-sm">🏠 {hive.name}</span>
-                                                <span className="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-800 text-blue-800 dark:text-blue-200 rounded">
-                                                    {hive.hardware?.routers?.filter(r => r.routerId).length || 0}/4 Router
-                                                </span>
-                                            </div>
-                                            <div className="flex space-x-1">
-                                                <button
-                                                    onClick={() => setExpandedHive(expandedHive === `${apiaryIndex}-${hiveIndex}` ? null : `${apiaryIndex}-${hiveIndex}`)}
-                                                    className="text-blue-600 hover:text-blue-800 dark:text-blue-400 text-xs"
-                                                >
-                                                    {expandedHive === `${apiaryIndex}-${hiveIndex}` ? '🔧 Kapat' : '🔧 Router Ayarla'}
-                                                </button>
-                                                <button
-                                                    onClick={() => removeHive(apiaryIndex, hiveIndex)}
-                                                    className="text-red-600 hover:text-red-800 dark:text-red-400 text-xs"
-                                                >
-                                                    🗑️
-                                                </button>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {apiaries[selectedApiaryIndex].hives?.map((hive, index) => (
+                                <div
+                                    key={index}
+                                    onClick={() => setSelectedHiveIndex(index)}
+                                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${selectedHiveIndex === index
+                                            ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
+                                            : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
+                                        }`}
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center space-x-3">
+                                            <span className="text-xl">🏠</span>
+                                            <div>
+                                                <h6 className="font-medium text-gray-900 dark:text-gray-100">
+                                                    {hive.name}
+                                                </h6>
                                             </div>
                                         </div>
+                                        <span className={`text-xs px-2 py-1 rounded ${allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]._id).length >= 4
+                                                ? 'bg-green-100 text-green-700'
+                                                : 'bg-yellow-100 text-yellow-700'
+                                            }`}>
+                                            {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]._id).length}/4
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
 
-                                        {/* Router Listesi */}
-                                        {expandedHive === `${apiaryIndex}-${hiveIndex}` && (
-                                            <div className="space-y-3 border-t pt-3">
-                                                {hive.hardware?.routers?.map((router, routerIndex) => (
-                                                    <div key={routerIndex} className="bg-white dark:bg-gray-600 p-3 rounded border">
-                                                        <div className="flex items-center justify-between mb-2">
-                                                            <div className="flex items-center space-x-2">
-                                                                <span className="text-lg">{router.icon}</span>
-                                                                <span className="font-medium text-sm">{router.routerName}</span>
-                                                                <span className={`text-xs px-2 py-1 rounded ${router.color}`}>
-                                                                    {router.routerType.toUpperCase()}
+            {/* Adım 3: Kovan Router Tanımlama */}
+            {selectedApiaryIndex !== null && selectedHiveIndex !== null && (
+                <div className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-4">
+                    <div className="flex items-center justify-between mb-4">
+                        <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                            ⚙️ Adım 3: {apiaries[selectedApiaryIndex].hives[selectedHiveIndex].name} - Router Tanımlama
+                        </h4>
+                    </div>
+
+                    <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 rounded">
+                        <h5 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">📋 Gereksinimler:</h5>
+                        <p className="text-sm text-blue-700 dark:text-blue-300">
+                            Bu kovan için 4 adet router tanımlanmalıdır. Her router farklı Router ID ve Sensor ID'ye sahip olmalıdır.
+                        </p>
+                    </div>
+
+                    {/* Mevcut Router'lar */}
+                    <div className="mb-6">
+                        <h5 className="text-md font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center">
+                            📡 Bu Kovanın Router'ları
+                            <span className="ml-2 text-xs bg-gray-200 dark:bg-gray-600 px-2 py-1 rounded">
+                                {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id).length}/4 Router
+                            </span>
+                        </h5>
+
+                        {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id).length === 0 ? (
+                            <div className="text-center text-gray-500 dark:text-gray-400 py-8 bg-gray-50 dark:bg-gray-700 rounded border-2 border-dashed">
+                                <p className="text-lg mb-2">🔧 Bu Kovan İçin Router Tanımlanmamış</p>
+                                <p className="text-sm">Bu kovan için 4 adet router eklemeniz gerekiyor.</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {allRouters
+                                    .filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id)
+                                    .map((router, index) => (
+                                        <div key={router._id || index} className="border border-gray-200 dark:border-gray-600 rounded-lg p-4 bg-gray-50 dark:bg-gray-700">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <h6 className="font-semibold text-gray-900 dark:text-gray-100 flex items-center">
+                                                    🔌 Router {router.routerId}
+                                                    <span className="ml-2 text-xs bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 px-2 py-1 rounded">
+                                                        #{index + 1}/4
+                                                    </span>
+                                                </h6>
+                                                <button
+                                                    onClick={() => {
+                                                        if (window.confirm(`Router ${router.routerId}'ı silmek istediğinizden emin misiniz?`)) {
+                                                            deleteRouter(router.routerId);
+                                                        }
+                                                    }}
+                                                    disabled={loading}
+                                                    className="px-2 py-1 bg-red-500 hover:bg-red-600 text-white text-xs rounded transition-colors disabled:opacity-50"
+                                                >
+                                                    🗑️ Sil
+                                                </button>
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                {router.sensors?.map((sensor, sIndex) => (
+                                                    <div key={sIndex} className="bg-white dark:bg-gray-600 p-3 rounded border">
+                                                        <div className="flex items-center justify-between">
+                                                            <div>
+                                                                <span className="font-mono text-blue-600 dark:text-blue-400 font-semibold">
+                                                                    Sensor ID: {sensor.sensorId}
                                                                 </span>
+                                                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                                                    Tip: {sensor.sensorType}
+                                                                </div>
+                                                                {router.description && (
+                                                                    <div className="text-xs text-gray-600 dark:text-gray-300 mt-1">
+                                                                        {router.description}
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                            <button
-                                                                onClick={() => setExpandedRouter(expandedRouter === `${apiaryIndex}-${hiveIndex}-${routerIndex}` ? null : `${apiaryIndex}-${hiveIndex}-${routerIndex}`)}
-                                                                className="text-amber-600 hover:text-amber-800 dark:text-amber-400 text-xs"
-                                                            >
-                                                                {expandedRouter === `${apiaryIndex}-${hiveIndex}-${routerIndex}` ? '⚙️ Kapat' : '⚙️ Yapılandır'}
-                                                            </button>
+                                                            <span className={`text-xs px-2 py-1 rounded ${router.isActive
+                                                                    ? 'bg-green-100 text-green-700'
+                                                                    : 'bg-red-100 text-red-700'
+                                                                }`}>
+                                                                {router.isActive ? '🟢' : '🔴'}
+                                                            </span>
                                                         </div>
-
-                                                        {/* Router Konfigürasyonu */}
-                                                        {expandedRouter === `${apiaryIndex}-${hiveIndex}-${routerIndex}` && (
-                                                            <div className="space-y-3 border-t pt-3">
-                                                                {/* Router ID - MANUEL GİRİŞ */}
-                                                                <div className="bg-gray-100 dark:bg-gray-700 p-2 rounded">
-                                                                    <label className="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">
-                                                                        Router ID (Manuel Giriş)
-                                                                    </label>
-                                                                    <input
-                                                                        type="text"
-                                                                        value={router.routerId || ''}
-                                                                        onChange={(e) => updateRouterData(apiaryIndex, hiveIndex, routerIndex, 'routerId', e.target.value)}
-                                                                        placeholder="Router ID giriniz (örn: 100)"
-                                                                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-600 dark:text-white"
-                                                                    />
-                                                                    <div className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                                                                        💡 Koordinatörünüzdeki router ID'sini girin
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* Sensörler - MANUEL GİRİŞ */}
-                                                                <div>
-                                                                    <h6 className="text-xs font-medium mb-2">📡 Sensörler (Manuel ID Girişi):</h6>
-                                                                    <div className="space-y-2">
-                                                                        {router.sensors?.map((sensor, sensorIndex) => (
-                                                                            <div key={sensorIndex} className="bg-gray-50 dark:bg-gray-800 p-2 rounded">
-                                                                                <div className="flex items-center justify-between mb-2">
-                                                                                    <span className="text-xs font-medium">{sensor.sensorName} ({sensor.unit})</span>
-                                                                                    <span className="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-300 rounded">
-                                                                                        Manuel
-                                                                                    </span>
-                                                                                </div>
-                                                                                <div className="bg-white dark:bg-gray-700 p-2 rounded border">
-                                                                                    <label className="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">
-                                                                                        Sensor ID:
-                                                                                    </label>
-                                                                                    <input
-                                                                                        type="text"
-                                                                                        value={sensor.sensorId || ''}
-                                                                                        onChange={(e) => updateSensorData(apiaryIndex, hiveIndex, routerIndex, sensorIndex, 'sensorId', e.target.value)}
-                                                                                        placeholder="Sensor ID giriniz"
-                                                                                        className="w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-gray-600 dark:text-white"
-                                                                                    />
-                                                                                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                                                                        Koordinatörden alınan sensor ID
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        )}
                                                     </div>
                                                 ))}
                                             </div>
-                                        )}
-                                    </div>
-                                ))}
+                                        </div>
+                                    ))}
                             </div>
                         )}
                     </div>
-                ))}
-            </div>
+
+                    {/* Yeni Router Ekleme */}
+                    {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id).length < 4 && (
+                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 mb-6">
+                            <div className="flex items-center justify-between mb-4">
+                                <h5 className="text-md font-semibold text-gray-900 dark:text-gray-100">
+                                    ➕ Yeni Router Ekle
+                                </h5>
+                                <button
+                                    onClick={() => setShowAddRouter(!showAddRouter)}
+                                    className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded transition-colors"
+                                >
+                                    {showAddRouter ? '❌ İptal' : '➕ Router Ekle'}
+                                </button>
+                            </div>
+
+                            {showAddRouter && (
+                                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                Router ID <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newRouter.routerId}
+                                                onChange={(e) => setNewRouter({ ...newRouter, routerId: e.target.value })}
+                                                placeholder="örn: 111"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                Sensor ID <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newRouter.sensorId}
+                                                onChange={(e) => setNewRouter({ ...newRouter, sensorId: e.target.value })}
+                                                placeholder="örn: 1111"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                Sensor Tipi
+                                            </label>
+                                            <select
+                                                value={newRouter.sensorType}
+                                                onChange={(e) => setNewRouter({ ...newRouter, sensorType: e.target.value })}
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                            >
+                                                <option value="BMP280">BMP280 (Basınç/Sıcaklık)</option>
+                                                <option value="DHT22">DHT22 (Nem/Sıcaklık)</option>
+                                                <option value="DS18B20">DS18B20 (Sıcaklık)</option>
+                                                <option value="MQ2">MQ2 (Gaz Sensörü)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                Açıklama (İsteğe Bağlı)
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newRouter.description}
+                                                onChange={(e) => setNewRouter({ ...newRouter, description: e.target.value })}
+                                                placeholder="örn: Kovan dış sıcaklık sensörü"
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center space-x-3">
+                                        <button
+                                            onClick={addNewRouter}
+                                            disabled={loading || !newRouter.routerId || !newRouter.sensorId}
+                                            className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            {loading ? '⏳ Ekleniyor...' : '✅ Router Ekle'}
+                                        </button>
+                                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                                            Kalan: {4 - allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id).length} router
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Tamamlanma Durumu */}
+                    {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]?._id).length === 4 && (
+                        <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-300 dark:border-green-600 rounded-lg text-center">
+                            <h6 className="font-semibold text-green-800 dark:text-green-200 mb-2">
+                                🎉 Tebrikler! Bu Kovan İçin 4 Router Tanımlandı
+                            </h6>
+                            <p className="text-sm text-green-700 dark:text-green-300">
+                                Bu kovan artık tam donanımlı ve veri toplamaya hazır.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
