@@ -118,8 +118,7 @@ Bu proje MIT lisansı altında lisanslanmıştır.
 ## 🔗 Bağlantılar
 
 - [Proje Demosu](https://beetwinproject.netlify.app/)
-- [Dokümantasyon](https://docs.beetwin.com)
-- [API Referansı](https://api.beetwin.com/docs)
+- [GitHub Repository](https://github.com/cicero06/BeeTwinProject)
 
 ---
 
