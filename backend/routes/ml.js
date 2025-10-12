@@ -24,70 +24,73 @@ router.get('/health', (req, res) => {
 
 /**
  * @route   POST /api/ml/analyze
- * @desc    Belirli bir sensor için ML analizi yap
+ * @desc    AI Tahminleme ve Kovan Sağlık Analizi
  * @access  Private
  */
 router.post('/analyze', auth, async (req, res) => {
     try {
-        const { deviceId, days = 30 } = req.body;
+        const { routerId, sensorId, days = 7, analysis_type = 'full' } = req.body;
 
-        if (!deviceId) {
+        // Router veya sensor bazlı analiz
+        let query = {};
+        if (routerId) {
+            query.routerId = routerId;
+        }
+        if (sensorId) {
+            query.sensorId = sensorId;
+        }
+
+        if (!routerId && !sensorId) {
             return res.status(400).json({
                 success: false,
-                message: 'Device ID gerekli'
+                message: 'Router ID veya Sensor ID gerekli'
             });
         }
 
-        // Sensör kontrolü
-        const sensor = await Sensor.findOne({
-            deviceId: deviceId,
-            ownerId: req.user.id
-        });
+        // Son N günlük veriyi çek
+        const endDate = new Date();
+        const startDate = new Date(endDate - days * 24 * 60 * 60 * 1000);
 
-        if (!sensor) {
+        query.timestamp = {
+            $gte: startDate,
+            $lte: endDate
+        };
+
+        const sensorReadings = await SensorReading.find(query)
+            .sort({ timestamp: 1 })
+            .limit(10000); // Maksimum 10k kayıt
+
+        if (sensorReadings.length === 0) {
             return res.status(404).json({
                 success: false,
-                message: 'Sensör bulunamadı'
+                message: 'Analiz için yeterli veri bulunamadı'
             });
         }
 
-        // Son sensor reading
-        const latestReading = await SensorReading.findOne({
-            sensorId: sensor._id
-        }).sort({ timestamp: -1 });
+        console.log(`🧠 ML Analysis requested for Router ${routerId}, ${sensorReadings.length} data points`);
 
-        if (!latestReading) {
-            return res.status(404).json({
-                success: false,
-                message: 'Sensor verisi bulunamadı'
-            });
-        }
-
-        // Historical data
-        const historicalData = await mlProcessor.getHistoricalData(deviceId, days);
-
-        // ML Analysis
-        const mlResults = await mlProcessor.analyzeData({
-            deviceId: deviceId,
-            sensorData: latestReading.data,
-            historicalData: historicalData
+        // ML Processor'a gönder
+        const mlResults = await mlProcessor.processBeeTwinData({
+            sensorReadings: sensorReadings,
+            routerId: routerId,
+            analysisType: analysis_type
         });
 
         res.json({
             success: true,
+            message: 'AI analizi tamamlandı',
             data: {
-                sensor: {
-                    deviceId: sensor.deviceId,
-                    name: sensor.name,
-                    status: sensor.status
-                },
-                latestReading: {
-                    timestamp: latestReading.timestamp,
-                    data: latestReading.data,
-                    batteryLevel: latestReading.batteryLevel
-                },
-                mlAnalysis: mlResults,
-                dataPoints: historicalData.length
+                query: { routerId, sensorId, days },
+                dataPoints: sensorReadings.length,
+                analysisType: analysis_type,
+                results: mlResults,
+                metadata: {
+                    analysisTime: new Date().toISOString(),
+                    dataRange: {
+                        start: startDate.toISOString(),
+                        end: endDate.toISOString()
+                    }
+                }
             }
         });
 
@@ -96,6 +99,153 @@ router.post('/analyze', auth, async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'ML analizi sırasında hata oluştu',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   POST /api/ml/predictions
+ * @desc    LSTM Zamansal Tahminleri - 6 saat gelecek
+ * @access  Private
+ */
+router.post('/predictions', auth, async (req, res) => {
+    try {
+        const { routerId, hours = 6 } = req.body;
+
+        if (!routerId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Router ID gerekli'
+            });
+        }
+
+        // Son 72 saatlik veriyi çek (LSTM için)
+        const endDate = new Date();
+        const startDate = new Date(endDate - 72 * 60 * 60 * 1000);
+
+        const sensorReadings = await SensorReading.find({
+            routerId: routerId,
+            timestamp: { $gte: startDate, $lte: endDate }
+        }).sort({ timestamp: 1 });
+
+        if (sensorReadings.length < 48) {
+            return res.status(400).json({
+                success: false,
+                message: 'LSTM için minimum 48 saatlik veri gerekli',
+                currentDataPoints: sensorReadings.length
+            });
+        }
+
+        // LSTM Predictions
+        const predictions = await mlProcessor.getLSTMPredictions({
+            sensorReadings: sensorReadings,
+            routerId: routerId,
+            hoursAhead: hours
+        });
+
+        res.json({
+            success: true,
+            message: 'LSTM tahminleri oluşturuldu',
+            data: {
+                routerId: routerId,
+                predictions: predictions,
+                forecastHours: hours,
+                basedOnDataPoints: sensorReadings.length,
+                timestamp: new Date().toISOString()
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ LSTM predictions error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Tahmin oluşturulurken hata',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   POST /api/ml/health-analysis
+ * @desc    Kovan Sağlık Analizi ve Simülasyon
+ * @access  Private
+ */
+router.post('/health-analysis', auth, async (req, res) => {
+    try {
+        const { routerId, days = 7 } = req.body;
+
+        if (!routerId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Router ID gerekli'
+            });
+        }
+
+        // Veri çek
+        const endDate = new Date();
+        const startDate = new Date(endDate - days * 24 * 60 * 60 * 1000);
+
+        const sensorReadings = await SensorReading.find({
+            routerId: routerId,
+            timestamp: { $gte: startDate, $lte: endDate }
+        }).sort({ timestamp: 1 });
+
+        if (sensorReadings.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Sağlık analizi için veri bulunamadı'
+            });
+        }
+
+        // Kovan Sağlık Analizi
+        const healthAnalysis = await mlProcessor.getBeeHealthAnalysis({
+            sensorReadings: sensorReadings,
+            routerId: routerId
+        });
+
+        res.json({
+            success: true,
+            message: 'Kovan sağlık analizi tamamlandı',
+            data: {
+                routerId: routerId,
+                healthAnalysis: healthAnalysis,
+                analysisDataPoints: sensorReadings.length,
+                analysisPeriod: `${days} days`,
+                timestamp: new Date().toISOString()
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Health analysis error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Sağlık analizi sırasında hata',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   GET /api/ml/status
+ * @desc    ML Sistem Durumu
+ * @access  Private
+ */
+router.get('/status', auth, async (req, res) => {
+    try {
+        const mlStatus = await mlProcessor.getMLStatus();
+
+        res.json({
+            success: true,
+            message: 'ML sistem durumu',
+            data: mlStatus
+        });
+
+    } catch (error) {
+        console.error('❌ ML status error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'ML durum kontrolü başarısız',
             error: error.message
         });
     }

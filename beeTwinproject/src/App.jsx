@@ -26,6 +26,9 @@ import ApiaryManagement from './pages/configuration/ApiaryManagement';
 import HiveManagementConfig from './pages/configuration/HiveManagement';
 import SensorSettings from './pages/configuration/SensorSettings';
 
+// Import maintenance pages
+import HiveInspection from './pages/maintenance/HiveInspection';
+
 // Import auth components
 import { AuthProvider } from './contexts/AuthContext';
 import AdminRoute from './components/AdminRoute';
@@ -110,6 +113,13 @@ function App() {
         <Route path="/configuration/sensors" element={
           <BeekeeperRoute>
             <SensorSettings />
+          </BeekeeperRoute>
+        } />
+
+        {/* Bakım & Muayene */}
+        <Route path="/maintenance/inspection" element={
+          <BeekeeperRoute>
+            <HiveInspection />
           </BeekeeperRoute>
         } />
 

@@ -597,14 +597,14 @@ function DashboardCard02() {
                   </div>
                   <div className="flex items-center space-x-1">
                     <div className={`h-2 w-2 rounded-full ${router.status === 'connected' ? 'bg-green-500 animate-pulse' :
-                        router.status === 'old_data' ? 'bg-yellow-500' :
-                          router.status === 'very_old_data' ? 'bg-orange-500' :
-                            router.status === 'no_data' ? 'bg-amber-500' :
-                              'bg-red-500'
+                      router.status === 'old_data' ? 'bg-yellow-500' :
+                        router.status === 'very_old_data' ? 'bg-orange-500' :
+                          router.status === 'no_data' ? 'bg-amber-500' :
+                            'bg-red-500'
                       }`}></div>
                     <span className={`text-xs font-medium ${router.status === 'connected' ? 'text-green-600 dark:text-green-400' :
-                        router.status === 'old_data' ? 'text-yellow-600 dark:text-yellow-400' :
-                          'text-red-600 dark:text-red-400'
+                      router.status === 'old_data' ? 'text-yellow-600 dark:text-yellow-400' :
+                        'text-red-600 dark:text-red-400'
                       }`}>
                       {router.status === 'connected' ? `Canlı (${router.ageMinutes || 0}dk)` :
                         router.status === 'old_data' ? `Eski (${router.ageMinutes}dk)` :

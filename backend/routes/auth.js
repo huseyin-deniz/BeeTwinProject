@@ -839,4 +839,143 @@ router.post('/hash-password', async (req, res) => {
     }
 });
 
+/**
+ * @route   POST /api/auth/refresh  
+ * @desc    Token yenileme - Pi Bridge için
+ * @access  Private
+ */
+router.post('/refresh', async (req, res) => {
+    try {
+        const { token } = req.body;
+
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                message: 'Token gerekli'
+            });
+        }
+
+        // Token doğrula (süresi dolmuş olsa bile)
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.JWT_SECRET);
+        } catch (error) {
+            if (error.name === 'TokenExpiredError') {
+                // Süresi dolmuş token'ı decode et
+                decoded = jwt.decode(token);
+            } else {
+                return res.status(401).json({
+                    success: false,
+                    message: 'Geçersiz token'
+                });
+            }
+        }
+
+        // User kontrolü
+        const user = await User.findById(decoded.userId);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kullanıcı bulunamadı'
+            });
+        }
+
+        // Yeni token oluştur
+        const newToken = generateToken(user._id);
+
+        console.log('🔄 Token refreshed for user:', user.email);
+
+        res.json({
+            success: true,
+            message: 'Token başarıyla yenilendi',
+            token: newToken,
+            user: {
+                id: user._id,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName
+            }
+        });
+
+    } catch (error) {
+        console.error('Token refresh error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Token yenileme hatası',
+            error: error.message
+        });
+    }
+});
+
+/**
+ * @route   POST /api/auth/pi-login
+ * @desc    Pi Bridge için özel login (uzun süreli token)
+ * @access  Public
+ */
+router.post('/pi-login', [
+    body('email').isEmail().withMessage('Geçerli email gerekli'),
+    body('password').notEmpty().withMessage('Şifre gerekli')
+], async (req, res) => {
+    try {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Geçersiz veri',
+                errors: errors.array()
+            });
+        }
+
+        const { email, password } = req.body;
+
+        // User kontrol
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Geçersiz kimlik bilgileri'
+            });
+        }
+
+        // Password kontrol
+        const isPasswordValid = await bcrypt.compare(password, user.password);
+        if (!isPasswordValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Geçersiz kimlik bilgileri'
+            });
+        }
+
+        // Pi için özel uzun süreli token (30 gün)
+        const piToken = jwt.sign(
+            { userId: user._id, type: 'pi-service' },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        console.log('🍓 Pi Bridge login successful for:', email);
+
+        res.json({
+            success: true,
+            message: 'Pi Bridge girişi başarılı',
+            token: piToken,
+            expiresIn: '30d',
+            user: {
+                id: user._id,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName
+            }
+        });
+
+    } catch (error) {
+        console.error('Pi login error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Giriş hatası',
+            error: error.message
+        });
+    }
+});
+
 module.exports = router;

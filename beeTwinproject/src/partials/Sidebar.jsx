@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import WeatherWidget from "../components/WeatherWidget";
 
 import SidebarLinkGroup from "./SidebarLinkGroup";
 
@@ -55,6 +56,25 @@ function Sidebar({
 
   return (
     <div className="min-w-fit">
+      {/* Teknolojik Bal Kovanı CSS Animasyonları */}
+      <style jsx>{`
+        @keyframes honeycombPulse {
+          0%, 100% { opacity: 0.35; transform: scale(1); }
+          50% { opacity: 0.55; transform: scale(1.03); }
+        }
+        @keyframes digitalFlow {
+          0% { transform: translateY(-100%); opacity: 0; }
+          50% { opacity: 0.8; }
+          100% { transform: translateY(100%); opacity: 0; }
+        }
+        .honeycomb-tech {
+          animation: honeycombPulse 6s ease-in-out infinite;
+        }
+        .digital-flow {
+          animation: digitalFlow 4s linear infinite;
+        }
+      `}</style>
+
       {/* Sidebar backdrop (mobile only) */}
       <div
         className={`fixed inset-0 bg-gray-900/30 z-40 lg:hidden lg:z-auto transition-opacity duration-200 ${sidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -66,10 +86,46 @@ function Sidebar({
       <div
         id="sidebar"
         ref={sidebar}
-        className={`flex lg:flex! flex-col absolute z-40 left-0 top-0 lg:static lg:left-auto lg:top-auto lg:translate-x-0 h-[100dvh] overflow-y-scroll lg:overflow-y-auto no-scrollbar w-64 lg:w-20 lg:sidebar-expanded:!w-64 2xl:w-64! shrink-0 bg-gradient-to-b from-amber-50 to-orange-50 dark:bg-gray-800 p-4 transition-all duration-200 ease-in-out ${sidebarOpen ? "translate-x-0" : "-translate-x-64"} ${variant === 'v2' ? 'border-r border-amber-200 dark:border-gray-700/60' : 'rounded-r-2xl shadow-xs'}`}
+        className={`flex lg:flex! flex-col absolute z-40 left-0 top-0 lg:static lg:left-auto lg:top-auto lg:translate-x-0 h-[100dvh] overflow-y-scroll lg:overflow-y-auto no-scrollbar w-64 lg:w-20 lg:sidebar-expanded:!w-64 2xl:w-64! shrink-0 bg-gradient-to-b from-amber-100 to-orange-200 dark:bg-gray-900 p-4 transition-all duration-200 ease-in-out ${sidebarOpen ? "translate-x-0" : "-translate-x-64"} ${variant === 'v2' ? 'border-r border-amber-300 dark:border-gray-600' : 'rounded-r-2xl shadow-lg'}`}
+        style={{
+          backgroundImage: `
+            url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cpattern id='honeycombTech' patternUnits='userSpaceOnUse' width='60' height='52'%3E%3Cg fill='none' stroke='%23F59E0B' stroke-width='1.0' opacity='0.18'%3E%3Cpolygon points='30,3 45,12 45,28 30,37 15,28 15,12'/%3E%3Cpolygon points='0,26 15,35 15,51 0,60 -15,51 -15,35'/%3E%3Cpolygon points='60,26 75,35 75,51 60,60 45,51 45,35'/%3E%3C/g%3E%3Cg fill='none' stroke='%233B82F6' stroke-width='0.7' opacity='0.12'%3E%3Cline x1='30' y1='12' x2='30' y2='28'/%3E%3Cline x1='22.5' y1='16' x2='37.5' y2='24'/%3E%3Cline x1='22.5' y1='24' x2='37.5' y2='16'/%3E%3Ccircle cx='30' cy='20' r='2' fill='%23F59E0B' opacity='0.10'/%3E%3C/g%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23honeycombTech)'/%3E%3C/svg%3E")
+          `,
+          backgroundSize: '60px 52px',
+          backgroundRepeat: 'repeat',
+          backgroundPosition: '0 0'
+        }}
       >
+        {/* Teknolojik Altıgen Bal Kovanı Overlay */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-25 dark:opacity-35 honeycomb-tech"
+          style={{
+            backgroundImage: `
+              url("data:image/svg+xml,%3Csvg width='120' height='104' viewBox='0 0 120 104' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cfilter id='glow'%3E%3CfeGaussianBlur stdDeviation='1.5' result='coloredBlur'/%3E%3CfeMerge%3E%3CfeMergeNode in='coloredBlur'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Cg fill='none' stroke='%23F59E0B' stroke-width='1.5' filter='url(%23glow)' opacity='0.5'%3E%3Cpolygon points='60,8 90,26 90,62 60,80 30,62 30,26'/%3E%3Cpolygon points='0,52 30,70 30,106 0,124 -30,106 -30,70'/%3E%3Cpolygon points='120,52 150,70 150,106 120,124 90,106 90,70'/%3E%3C/g%3E%3Cg fill='none' stroke='%233B82F6' stroke-width='1.2' opacity='0.35'%3E%3Cline x1='45' y1='35' x2='75' y2='53'/%3E%3Cline x1='45' y1='53' x2='75' y2='35'/%3E%3Ccircle cx='60' cy='44' r='4' stroke='%2310B981' stroke-width='0.8' opacity='0.6'/%3E%3Cpath d='M55,44 L60,39 L65,44 L60,49 Z' fill='%23F59E0B' opacity='0.2'/%3E%3C/g%3E%3C/svg%3E")
+            `,
+            backgroundSize: '120px 104px',
+            backgroundRepeat: 'repeat',
+            backgroundPosition: '-30px -20px'
+          }}
+        ></div>
+
+        {/* Digital Pulse Lines - Teknolojik Hissiyat */}
+        <div
+          className="absolute right-0 top-0 w-1 h-full bg-gradient-to-b from-transparent via-blue-400 to-transparent opacity-30 dark:opacity-50 digital-flow"
+        ></div>
+        <div
+          className="absolute right-2 top-0 w-px h-full bg-gradient-to-b from-transparent via-amber-400 to-transparent opacity-25 dark:opacity-40"
+          style={{
+            animation: 'digitalFlow 5s ease-in-out infinite reverse',
+            animationDelay: '2s'
+          }}
+        ></div>
+
+        {/* Yazı Kontrast Overlay - Yazıları Net Göstermek İçin */}
+        <div className="absolute inset-0 bg-white/30 dark:bg-black/40 pointer-events-none z-5"></div>
+
         {/* Sidebar header */}
-        <div className="flex justify-between mb-10 pr-3 sm:px-2">
+        <div className="flex justify-between mb-10 pr-3 sm:px-2 relative z-20">
           {/* Close button */}
           <button
             ref={trigger}
@@ -171,7 +227,7 @@ function Sidebar({
         </div>
 
         {/* Links */}
-        <div className="space-y-8">
+        <div className="space-y-8 relative z-20">
           {/* Beekeeper Dashboard */}
           {isBeekeeper && (
             <div>
@@ -295,6 +351,21 @@ function Sidebar({
                               >
                                 <span className="text-sm font-medium lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
                                   🏡 Arılık Yönetim Merkezi
+                                </span>
+                              </NavLink>
+                            </li>
+
+                            {/* 🔍 Muayene & Bakım */}
+                            <li className="mb-1 last:mb-0">
+                              <NavLink
+                                end
+                                to="/maintenance/inspection"
+                                className={({ isActive }) =>
+                                  "block transition duration-150 truncate " + (isActive ? "text-violet-500" : "text-gray-500/90 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200")
+                                }
+                              >
+                                <span className="text-sm font-medium lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
+                                  🔍 Muayene & Bakım
                                 </span>
                               </NavLink>
                             </li>
@@ -486,10 +557,30 @@ function Sidebar({
               </li>
             </ul>
           </div>
+
+          {/* Weather Widget - DEBUG */}
+          {console.log('🌤️ WeatherWidget Debug:', {
+            isBeekeeper,
+            isSystemAdmin,
+            hasApiaries: !!apiaries,
+            apiariesLength: apiaries?.length || 0,
+            apiaries: apiaries?.map(a => ({ id: a._id, name: a.name })) || []
+          })}
+          {(isBeekeeper || isSystemAdmin) && (
+            <div className="px-3 py-2 mt-4">
+              <div className="lg:opacity-0 lg:sidebar-expanded:opacity-100 2xl:opacity-100 duration-200">
+                <WeatherWidget
+                  userId={user?.id}
+                  apiaries={apiaries || []}
+                  compact={true}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Expand / collapse button */}
-        <div className="pt-3 hidden lg:inline-flex 2xl:hidden justify-end mt-auto">
+        <div className="pt-3 hidden lg:inline-flex 2xl:hidden justify-end mt-auto">{/* */}
           <div className="w-12 pl-4 pr-3 py-2">
             <button className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400" onClick={() => setSidebarExpanded(!sidebarExpanded)}>
               <span className="sr-only">Expand / collapse sidebar</span>

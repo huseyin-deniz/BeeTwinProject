@@ -6,6 +6,32 @@ const { body, validationResult } = require('express-validator');
 // LoRa Processor instance - WebSocket ile birlikte initialize edilecek
 let loraProcessor = null;
 
+// 🇹🇷 Türkiye Timezone Utility Functions
+const moment = require('moment-timezone');
+
+// Türkiye saatine çevir
+const convertToTurkeyTime = (timestamp) => {
+    if (!timestamp) {
+        return moment().tz('Europe/Istanbul').toDate();
+    }
+    return moment(timestamp).tz('Europe/Istanbul').toDate();
+};
+
+// Türkiye saati formatında string döndür
+const getTurkeyTimeString = (timestamp) => {
+    return moment(timestamp || new Date()).tz('Europe/Istanbul').format('YYYY-MM-DD HH:mm:ss');
+};
+
+// Türkiye saati offset bilgisi
+const getTurkeyOffset = () => {
+    const now = moment().tz('Europe/Istanbul');
+    return {
+        offset: now.format('Z'),
+        isDST: now.isDST(),
+        timezone: 'Europe/Istanbul'
+    };
+};
+
 // WebSocket instance'ı set etmek için fonksiyon
 const setWebSocketInstance = (io) => {
     loraProcessor = new LoRaDataProcessor(io);
@@ -455,7 +481,40 @@ router.get('/health/:deviceId', async (req, res) => {
     }
 });
 
+/**
+ * @route   GET /api/lora/timezone
+ * @desc    Türkiye timezone bilgisini döndür
+ * @access  Public
+ */
+router.get('/timezone', (req, res) => {
+    try {
+        const turkeyTime = convertToTurkeyTime();
+        const turkeyOffset = getTurkeyOffset();
+
+        res.json({
+            success: true,
+            data: {
+                currentTime: turkeyTime,
+                currentTimeTurkey: getTurkeyTimeString(turkeyTime),
+                utcTime: new Date().toISOString(),
+                timezone: turkeyOffset.timezone,
+                offset: turkeyOffset.offset,
+                isDST: turkeyOffset.isDST
+            }
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Timezone bilgisi alınamadı'
+        });
+    }
+});
+
 module.exports = {
     router,
-    setWebSocketInstance
+    setWebSocketInstance,
+    // Timezone utility'leri export et
+    convertToTurkeyTime,
+    getTurkeyTimeString,
+    getTurkeyOffset
 };

@@ -88,6 +88,9 @@ const sensorReadingSchema = new mongoose.Schema({
         alcohol: Number,            // AC - Alkol
         propane: Number,            // PC - Propan
 
+        // ⚖️ Router 109 Load Cell field'ı (HX711)
+        weight: Number,             // WC - Ağırlık (gram/kg)
+
         // Diğer sensör verileri için flexible field
         other: mongoose.Schema.Types.Mixed
     },

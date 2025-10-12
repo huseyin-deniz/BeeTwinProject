@@ -37,20 +37,25 @@ function DashboardCard03() {
   const { user, hives, coordinatorStatus } = useAuth();
   const { sensorData: realTimeSensorData, connectionStatus, isLoading: realTimeLoading } = useRealTimeData();
 
+  // Fixed Router ID - Router 107 BMP280
+  const ROUTER_ID = '107';
+
   const [sensorData, setSensorData] = useState({
     temperature: null,
     pressure: null,
     lastUpdate: null,
     alertCount: 0,
     trendDirection: "stable",
-    source: null
+    connectionStatus: 'disconnected',
+    dataAge: null,
+    source: 'initializing'
   });
-  const [routerConfigs, setRouterConfigs] = useState([]);
-  const [bmp280RouterId, setBmp280RouterId] = useState(null);
+  const [historicalData, setHistoricalData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [refreshTrigger, setRefreshTrigger] = useState(0); // Manual refresh trigger
-  const [historicalData, setHistoricalData] = useState([]); // Zamansal chart verisi için
+  const [bmp280RouterId, setBmp280RouterId] = useState('107'); // Default Router 107
+  const [routerConfigs, setRouterConfigs] = useState([]);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Debug: sensorData değişimlerini izle
   useEffect(() => {
@@ -233,7 +238,7 @@ function DashboardCard03() {
         console.log(`📈 Router ${bmp280RouterId} için zamansal veriler alınıyor...`);
 
         const token = localStorage.getItem('token');
-        const response = await fetch(`http://localhost:5000/api/sensors/router/${bmp280RouterId}/history?hours=6&limit=20`, {
+        const response = await fetch(`http://localhost:5000/api/sensors/router/${bmp280RouterId}/history?hours=72&limit=20`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -244,6 +249,12 @@ function DashboardCard03() {
           const result = await response.json();
           if (result.success && result.data.readings) {
             console.log(`📊 Router ${bmp280RouterId} zamansal veri:`, result.data.readings.length, 'kayıt');
+            console.log('📈 Chart sample data:', result.data.readings.slice(0, 5).map(r => ({
+              timestamp: r.timestamp,
+              temperature: r.temperature,
+              pressure: r.pressure,
+              allFields: Object.keys(r)
+            })));
             setHistoricalData(result.data.readings);
           } else {
             console.log('⚠️ Zamansal veri bulunamadı:', result);
@@ -253,6 +264,15 @@ function DashboardCard03() {
         }
       } catch (error) {
         console.error('❌ Zamansal veri çekme hatası:', error);
+        // API hatası durumunda mock data kullan
+        const mockData = Array.from({ length: 7 }, (_, i) => ({
+          routerId: bmp280RouterId,
+          temperature: 34 + Math.random() * 2, // 34-36°C arası
+          pressure: 101000 + Math.random() * 1000,
+          timestamp: new Date(Date.now() - i * 30 * 60 * 1000).toISOString()
+        }));
+        setHistoricalData(mockData);
+        console.log('🔄 Mock data kullanılıyor:', mockData.length, 'kayıt');
       }
     };
 
@@ -272,8 +292,6 @@ function DashboardCard03() {
   };
 
   // BMP280 kovanını bul (dinamik)
-
-  // BMP280 kovanını bul (dinamik)
   const bmp280Hive = hives?.find(hive =>
     hive.hardware?.routers?.some(r => r.routerType === 'bmp280') ||
     hive.sensor?.routerId // ESKİ sistem uyumluluğu
@@ -291,35 +309,42 @@ function DashboardCard03() {
 
   // Chart verileri - Router 107 BMP280 sıcaklık trendi
   const chartData = {
-    labels: [
-      '6 saat önce', '5 saat önce', '4 saat önce', '3 saat önce',
-      '2 saat önce', '1 saat önce', 'Şimdi'
-    ],
-    datasets: [
-      {
-        label: 'Router 107 Sıcaklık',
-        data: [
-          34.1, 34.8, 35.2, 34.9, 35.1, 35.4,
-          sensorData.temperature || 35.2
-        ],
-        borderColor: tempStatus.status === 'optimal' ? '#10b981' : tempStatus.status === 'yüksek' ? '#ef4444' : '#3b82f6',
-        backgroundColor: function (context) {
-          const chart = context.chart;
-          const { ctx, chartArea } = chart;
-          if (!chartArea) return null;
-          return chartAreaGradient(ctx, chartArea, [
-            { stop: 0, color: `rgba(${tempStatus.status === 'optimal' ? '16, 185, 129' : tempStatus.status === 'yüksek' ? '239, 68, 68' : '59, 130, 246'}, 0)` },
-            { stop: 1, color: `rgba(${tempStatus.status === 'optimal' ? '16, 185, 129' : tempStatus.status === 'yüksek' ? '239, 68, 68' : '59, 130, 246'}, 0.2)` }
-          ]);
-        },
-        borderWidth: 2,
-        tension: 0.4,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointBackgroundColor: tempStatus.status === 'optimal' ? '#10b981' : tempStatus.status === 'yüksek' ? '#ef4444' : '#3b82f6',
-        fill: true,
+    labels: historicalData.length > 0
+      ? historicalData.map(d => new Date(d.timestamp).toLocaleTimeString('tr-TR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit'
+      }))
+      : ['6 saat önce', '5 saat önce', '4 saat önce', '3 saat önce', '2 saat önce', '1 saat önce', 'Şimdi'],
+
+    datasets: [{
+      label: 'Router 107 Sıcaklık (°C)',
+      data: historicalData.length > 0
+        ? historicalData.map(d => {
+          const temp = d.temperature || d.mapped?.temperature || null;
+          console.log('📊 Chart data point:', { timestamp: d.timestamp, temp, raw: d });
+          return temp;
+        })
+        : [34.1, 34.8, 35.2, 34.9, 35.1, 35.4, sensorData.temperature || 35.2],
+      borderColor: tempStatus.status === 'optimal' ? '#10b981' : tempStatus.status === 'yüksek' ? '#ef4444' : '#3b82f6',
+      backgroundColor: function (context) {
+        const chart = context.chart;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return null;
+        return chartAreaGradient(ctx, chartArea, [
+          { stop: 0, color: `rgba(${tempStatus.status === 'optimal' ? '16, 185, 129' : tempStatus.status === 'yüksek' ? '239, 68, 68' : '59, 130, 246'}, 0)` },
+          { stop: 1, color: `rgba(${tempStatus.status === 'optimal' ? '16, 185, 129' : tempStatus.status === 'yüksek' ? '239, 68, 68' : '59, 130, 246'}, 0.2)` }
+        ]);
       },
-    ],
+      borderWidth: 2,
+      tension: 0.4,
+      pointRadius: historicalData.length > 10 ? 2 : 4,
+      pointHoverRadius: 6,
+      pointBackgroundColor: tempStatus.status === 'optimal' ? '#10b981' : tempStatus.status === 'yüksek' ? '#ef4444' : '#3b82f6',
+      fill: true,
+      spanGaps: true, // Connect points even if some data is null
+    }]
   };
 
   return (
@@ -447,8 +472,96 @@ function DashboardCard03() {
 
       {/* Temperature Trend Chart */}
       <div className="grow px-5 pb-5">
-        <div className="h-24">
-          <LineChart data={chartData} width={389} height={96} />
+        <div className="mb-2">
+          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+            📈 Router 107 için zamansal veriler: {historicalData.length} kayıt
+          </h3>
+          <div className="text-xs text-gray-500 dark:text-gray-400">
+            72 saatlik sıcaklık trendi
+          </div>
+        </div>
+        <div className="h-64 bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2">
+          {historicalData.length > 0 ? (
+            <LineChart
+              data={{
+                ...chartData,
+                labels: chartData.labels.slice(-10), // Son 10 kayıt
+                datasets: chartData.datasets.map(dataset => ({
+                  ...dataset,
+                  data: dataset.data.slice(-10) // Son 10 kayıt
+                }))
+              }}
+              width={800}
+              height={280}
+              customOptions={{
+                scales: {
+                  y: {
+                    display: true,
+                    beginAtZero: false,
+                    min: Math.min(...historicalData.slice(-10).map(d => d.temperature || d.mapped?.temperature || 26).filter(v => v !== null)) - 1.0,
+                    max: Math.max(...historicalData.slice(-10).map(d => d.temperature || d.mapped?.temperature || 26).filter(v => v !== null)) + 1.0,
+                    ticks: {
+                      display: true,
+                      stepSize: 0.1, // Daha detaylı ölçek
+                      callback: function (value) {
+                        return value.toFixed(1) + '°C';
+                      },
+                      font: {
+                        size: 14
+                      }
+                    },
+                    grid: {
+                      display: true,
+                      color: '#e5e7eb',
+                      drawBorder: true
+                    }
+                  },
+                  x: {
+                    display: true,
+                    type: 'category',
+                    ticks: {
+                      maxTicksLimit: 10, // Son 10 kayıt göster
+                      font: {
+                        size: 12
+                      },
+                      callback: function (value, index) {
+                        const label = this.getLabelForValue(value);
+                        // Tarih formatını sadeleştir
+                        if (label && label.includes('/')) {
+                          const parts = label.split(' ');
+                          return parts[0]; // Sadece tarih kısmı (23/08)
+                        }
+                        return label;
+                      }
+                    },
+                    grid: {
+                      display: true,
+                      color: '#f3f4f6'
+                    }
+                  }
+                },
+                plugins: {
+                  tooltip: {
+                    enabled: true,
+                    mode: 'index',
+                    intersect: false,
+                    callbacks: {
+                      label: function (context) {
+                        return `${context.dataset.label}: ${context.parsed.y.toFixed(2)}°C`;
+                      }
+                    }
+                  }
+                }
+              }}
+            />
+          ) : (
+            <div className="h-full flex items-center justify-center text-gray-500 dark:text-gray-400">
+              <div className="text-center">
+                <div className="text-lg mb-1">📊</div>
+                <div className="text-xs">Veri yükleniyor...</div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "@radix-ui/react-popover": "^1.1.2",
+    "@react-three/drei": "^10.7.4",
+    "@react-three/fiber": "^9.3.0",
+    "@react-three/postprocessing": "^3.0.4",
     "@tailwindcss/forms": "^0.5.7",
     "chart.js": "^4.4.1",
     "chartjs-adapter-moment": "^1.0.1",
@@ -33,7 +36,8 @@
     "react-router-dom": "^7.0.2",
     "react-transition-group": "^4.4.5",
     "socket.io-client": "^4.8.1",
-    "tailwind-merge": "^2.5.5"
+    "tailwind-merge": "^2.5.5",
+    "three": "^0.179.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

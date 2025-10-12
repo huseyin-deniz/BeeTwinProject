@@ -57,12 +57,12 @@ function DashboardCard07() {
 
         console.log('📈 Card07 trend verileri alınıyor...');
 
-        // BT107 ve BT108 için zamansal veriler çek (6 saatlik)
+        // BT107 ve BT108 için zamansal veriler çek (72 saatlik)
         const [bt107Response, bt108Response] = await Promise.all([
-          fetch(`http://localhost:5000/api/sensors/router/107/history?hours=6&limit=20`, {
+          fetch(`http://localhost:5000/api/sensors/router/107/history?hours=72&limit=20`, {
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
           }),
-          fetch(`http://localhost:5000/api/sensors/router/108/history?hours=6&limit=20`, {
+          fetch(`http://localhost:5000/api/sensors/router/108/history?hours=72&limit=20`, {
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
           })
         ]);
@@ -373,8 +373,83 @@ function DashboardCard07() {
 
         {/* Chart */}
         <div className="grow">
-          <div className="h-64">
-            <LineChart data={getCurrentChartData()} width={800} height={256} />
+          <div className="mb-2">
+            <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              📊 BT107 trend veri: {trendData.bt107[selectedView] ? trendData.bt107[selectedView].length : 0} kayıt,
+              BT108 trend veri: {trendData.bt108[selectedView] ? trendData.bt108[selectedView].length : 0} kayıt
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              72 saatlik {selectedView === 'temperature' ? 'sıcaklık' :
+                selectedView === 'humidity' ? 'nem' :
+                  selectedView === 'pressure' ? 'basınç' : 'hava kalitesi'} karşılaştırma trendi
+            </div>
+          </div>
+          <div className="h-80 bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2">
+            {(trendData.bt107[selectedView]?.length > 0 || trendData.bt108[selectedView === 'air_quality' ? 'co' : selectedView]?.length > 0) ? (
+              <LineChart
+                data={getCurrentChartData()}
+                width={800}
+                height={320}
+                customOptions={{
+                  scales: {
+                    y: {
+                      display: true,
+                      ticks: {
+                        font: {
+                          size: 14
+                        }
+                      },
+                      grid: {
+                        display: true,
+                        color: '#e5e7eb'
+                      }
+                    },
+                    x: {
+                      display: true,
+                      type: 'category',
+                      ticks: {
+                        maxTicksLimit: 10,
+                        font: {
+                          size: 12
+                        }
+                      },
+                      grid: {
+                        display: true,
+                        color: '#f3f4f6'
+                      }
+                    }
+                  },
+                  plugins: {
+                    legend: {
+                      display: true,
+                      labels: {
+                        font: {
+                          size: 12
+                        }
+                      }
+                    },
+                    tooltip: {
+                      enabled: true,
+                      titleFont: {
+                        size: 12
+                      },
+                      bodyFont: {
+                        size: 11
+                      }
+                    }
+                  },
+                  responsive: true,
+                  maintainAspectRatio: false
+                }}
+              />
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-500 dark:text-gray-400">
+                <div className="text-center">
+                  <div className="text-lg mb-1">📈</div>
+                  <div className="text-xs">Trend verisi yükleniyor...</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

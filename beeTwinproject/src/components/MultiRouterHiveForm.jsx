@@ -18,7 +18,26 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
         description: ''
     });
     const [message, setMessage] = useState('');
-    const token = localStorage.getItem('token');
+    const [token, setToken] = useState(localStorage.getItem('token'));
+
+    // Token'ı periyodik olarak kontrol et (registration tamamlandığında mevcut olacak)
+    useEffect(() => {
+        const checkToken = () => {
+            const currentToken = localStorage.getItem('token');
+            if (currentToken && currentToken !== token) {
+                console.log('🔑 Token updated, refreshing component');
+                setToken(currentToken);
+            }
+        };
+
+        // İlk token kontrolü
+        checkToken();
+
+        // Her 1 saniyede token kontrolü (registration sırasında)
+        const tokenCheck = setInterval(checkToken, 1000);
+
+        return () => clearInterval(tokenCheck);
+    }, [token]);
 
     // Tüm router'ları yükle
     const loadAllRouters = async () => {
@@ -48,6 +67,11 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
     const addNewRouter = async () => {
         if (!newRouter.routerId || !newRouter.sensorId) {
             setMessage('❌ Router ID ve Sensor ID gereklidir!');
+            return;
+        }
+
+        if (!token) {
+            setMessage('⏳ Kayıt işlemi tamamlanıyor, lütfen bekleyin...');
             return;
         }
 
@@ -168,8 +192,8 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
             {/* Mesaj */}
             {message && (
                 <div className={`p-3 rounded-lg ${message.includes('✅')
-                        ? 'bg-green-50 text-green-800 border border-green-300'
-                        : 'bg-red-50 text-red-800 border border-red-300'
+                    ? 'bg-green-50 text-green-800 border border-green-300'
+                    : 'bg-red-50 text-red-800 border border-red-300'
                     }`}>
                     {message}
                 </div>
@@ -189,8 +213,8 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                 setSelectedHiveIndex(null);
                             }}
                             className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${selectedApiaryIndex === index
-                                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                                    : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
+                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
                                 }`}
                         >
                             <div className="flex items-center space-x-3">
@@ -200,7 +224,7 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                         {apiary.name}
                                     </h5>
                                     <p className="text-sm text-gray-600 dark:text-gray-400">
-                                        {apiary.hives?.length || 0} Kovan
+                                        {apiary.hives?.length || apiary.hiveCount || 0} Kovan
                                     </p>
                                 </div>
                             </div>
@@ -227,8 +251,8 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                     key={index}
                                     onClick={() => setSelectedHiveIndex(index)}
                                     className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${selectedHiveIndex === index
-                                            ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                                            : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
+                                        ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
+                                        : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'
                                         }`}
                                 >
                                     <div className="flex items-center justify-between">
@@ -241,8 +265,8 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                             </div>
                                         </div>
                                         <span className={`text-xs px-2 py-1 rounded ${allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]._id).length >= 4
-                                                ? 'bg-green-100 text-green-700'
-                                                : 'bg-yellow-100 text-yellow-700'
+                                            ? 'bg-green-100 text-green-700'
+                                            : 'bg-yellow-100 text-yellow-700'
                                             }`}>
                                             {allRouters.filter(r => r.apiaryId === apiaries[selectedApiaryIndex]._id).length}/4
                                         </span>
@@ -328,8 +352,8 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                                                 )}
                                                             </div>
                                                             <span className={`text-xs px-2 py-1 rounded ${router.isActive
-                                                                    ? 'bg-green-100 text-green-700'
-                                                                    : 'bg-red-100 text-red-700'
+                                                                ? 'bg-green-100 text-green-700'
+                                                                : 'bg-red-100 text-red-700'
                                                                 }`}>
                                                                 {router.isActive ? '🟢' : '🔴'}
                                                             </span>
@@ -401,6 +425,7 @@ const MultiRouterHiveForm = ({ apiaries, setApiaries, userId }) => {
                                                 <option value="DHT22">DHT22 (Nem/Sıcaklık)</option>
                                                 <option value="DS18B20">DS18B20 (Sıcaklık)</option>
                                                 <option value="MQ2">MQ2 (Gaz Sensörü)</option>
+                                                <option value="HX711">HX711 (Ağırlık Sensörü) ⚖️</option>
                                             </select>
                                         </div>
                                         <div>

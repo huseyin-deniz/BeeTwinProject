@@ -3,6 +3,133 @@ const router = express.Router();
 const { auth, requireBeekeeperOrAdmin } = require('../middleware/auth');
 const Hive = require('../models/Hive');
 
+// 🔍 INSPECTION API ENDPOINTS
+
+// @route   POST /api/hives/:hiveId/inspections
+// @desc    Yeni muayene kaydı ekle
+// @access  Private
+router.post('/:hiveId/inspections', auth, async (req, res) => {
+    try {
+        const { hiveId } = req.params;
+        const inspectionData = req.body;
+
+        console.log('🔍 Adding inspection for hive:', hiveId);
+        console.log('📝 Inspection data:', inspectionData);
+
+        // Kovan kontrolü ve sahiplik kontrolü
+        const hive = await Hive.findById(hiveId).populate('apiary');
+
+        if (!hive) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı'
+            });
+        }
+
+        if (hive.apiary.ownerId.toString() !== req.user.userId) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bu kovana erişim yetkiniz yok'
+            });
+        }
+
+        // Muayene kaydını ekle
+        const newInspection = {
+            date: new Date(inspectionData.date),
+            inspector: req.user.userId,
+            findings: {
+                queenPresent: inspectionData.queenPresent,
+                broodPattern: inspectionData.broodPattern,
+                temperament: inspectionData.temperament,
+                population: inspectionData.population
+            },
+            actions: inspectionData.actions || [],
+            notes: inspectionData.notes || '',
+            weather: {
+                conditions: inspectionData.weather
+            }
+        };
+
+        hive.inspections.push(newInspection);
+        await hive.save();
+
+        console.log('✅ Inspection added successfully');
+
+        res.json({
+            success: true,
+            message: 'Muayene kaydı başarıyla eklendi',
+            data: {
+                inspection: newInspection,
+                totalInspections: hive.inspections.length
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Inspection creation error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Muayene kaydı eklenirken hata oluştu'
+        });
+    }
+});
+
+// @route   GET /api/hives/:hiveId/inspections
+// @desc    Kovan muayene geçmişini getir
+// @access  Private
+router.get('/:hiveId/inspections', auth, async (req, res) => {
+    try {
+        const { hiveId } = req.params;
+
+        console.log('📚 Getting inspection history for hive:', hiveId);
+
+        // Kovan kontrolü ve sahiplik kontrolü
+        const hive = await Hive.findById(hiveId)
+            .populate('apiary')
+            .populate('inspections.inspector', 'name email');
+
+        if (!hive) {
+            return res.status(404).json({
+                success: false,
+                message: 'Kovan bulunamadı'
+            });
+        }
+
+        if (hive.apiary.ownerId.toString() !== req.user.userId) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bu kovana erişim yetkiniz yok'
+            });
+        }
+
+        // Muayene kayıtlarını tarihe göre sırala (en yeni önce)
+        const sortedInspections = hive.inspections.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        console.log('📚 Found inspections:', sortedInspections.length);
+
+        res.json({
+            success: true,
+            data: {
+                inspections: sortedInspections,
+                count: sortedInspections.length,
+                hive: {
+                    id: hive._id,
+                    name: hive.name,
+                    number: hive.number
+                }
+            }
+        });
+
+    } catch (error) {
+        console.error('❌ Inspection history error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Muayene geçmişi alınırken hata oluştu'
+        });
+    }
+});
+
+// MEVCUT HIVE ENDPOINTS
+
 // @route   GET /api/hives
 // @desc    Kullanıcının kovanlarını getir
 // @access  Private (Beekeeper or Admin)

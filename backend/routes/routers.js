@@ -106,17 +106,76 @@ router.post('/', auth, async (req, res) => {
         });
 
         await newRouter.save();
+        console.log('✅ Router created:', routerId);
 
-        console.log('✅ New router created:', {
+        // 🚀 YENİ: Her sensor için Sensor tablosuna kayıt oluştur
+        const Sensor = require('../models/Sensor');
+        const createdSensors = [];
+
+        for (const sensorData of sensors) {
+            // Sensor tipi mappingi
+            const sensorTypeMapping = {
+                'BMP280': ['temperature', 'pressure'],
+                'DHT22': ['temperature', 'humidity'],
+                'DHT11': ['temperature', 'humidity'],
+                'DS18B20': ['temperature'],
+                'MQ2': ['gasLevel', 'smoke'],
+                'HX711': ['weight'], // 🎯 Load cell mapping
+                'MICS-4514': ['co', 'no2'],
+                'MQ135': ['gasLevel']
+            };
+
+            const sensorTypes = sensorTypeMapping[sensorData.sensorType] || ['unknown'];
+
+            const newSensor = new Sensor({
+                deviceId: `BT${routerId}`,
+                routerId: routerId.toString(),
+                sensorId: sensorData.sensorId,
+                name: `${sensorData.sensorType} Sensör`,
+                apiaryId: apiaryId || null,
+                ownerId: req.user.id,
+                sensorTypes: sensorTypes,
+                status: 'active',
+                isActive: true,
+                lastReading: null,
+                lastReadingTime: null,
+                calibrationOffset: 0,
+                alertThresholds: {
+                    min: sensorData.sensorType === 'HX711' ? -5 : 0,
+                    max: sensorData.sensorType === 'HX711' ? 150 : 100,
+                    change: sensorData.sensorType === 'HX711' ? 10 : 5
+                },
+                metadata: {
+                    sensorType: sensorData.sensorType,
+                    description: sensorData.description || `${sensorData.sensorType} sensörü`,
+                    unit: sensorData.sensorType === 'HX711' ? 'kg' :
+                        sensorTypes.includes('temperature') ? '°C' :
+                            sensorTypes.includes('humidity') ? '%' :
+                                sensorTypes.includes('pressure') ? 'hPa' : ''
+                },
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                createdBy: req.user.id
+            });
+
+            const savedSensor = await newSensor.save();
+            createdSensors.push(savedSensor);
+            console.log(`✅ Sensor created: ${sensorData.sensorType} (${sensorData.sensorId})`);
+        }
+
+        console.log('✅ Router and sensors creation complete:', {
             routerId: routerId,
             userId: req.user.id,
-            sensors: sensors.length
+            sensorsCreated: createdSensors.length
         });
 
         res.status(201).json({
             success: true,
-            message: `Router ${routerId} başarıyla oluşturuldu`,
-            data: newRouter
+            message: `Router ${routerId} ve sensörleri başarıyla oluşturuldu`,
+            data: {
+                router: newRouter,
+                sensors: createdSensors
+            }
         });
 
     } catch (error) {
@@ -318,29 +377,55 @@ router.put('/:routerId', auth, async (req, res) => {
 router.delete('/:routerId', auth, async (req, res) => {
     try {
         const { routerId } = req.params;
+        console.log(`🗑️ Router ${routerId} siliniyor... User: ${req.user.id}`);
 
-        const router = await Router.findOneAndDelete({
+        // Router'ı sil
+        const deletedRouter = await Router.findOneAndDelete({
             routerId,
             ownerId: req.user.id
         });
 
-        if (!router) {
+        if (!deletedRouter) {
             return res.status(404).json({
                 success: false,
                 message: 'Router bulunamadı'
             });
         }
 
+        console.log(`✅ Router ${routerId} silindi`);
+
+        // 🔧 YENİ: İlgili sensörleri de sil
+        const Sensor = require('../models/Sensor');
+        const deletedSensors = await Sensor.deleteMany({
+            routerId: routerId,
+            ownerId: req.user.id
+        });
+
+        console.log(`🗑️ ${deletedSensors.deletedCount} sensor silindi`);
+
+        // 🔧 YENİ: İlgili sensor verilerini de sil (opsiyonel)
+        const SensorReading = require('../models/SensorReading');
+        const deletedReadings = await SensorReading.deleteMany({
+            routerId: parseInt(routerId)
+        });
+
+        console.log(`🗑️ ${deletedReadings.deletedCount} sensor verisi silindi`);
+
         res.json({
             success: true,
-            message: 'Router başarıyla silindi'
+            message: `Router ${routerId} ve ${deletedSensors.deletedCount} sensörü başarıyla silindi`,
+            data: {
+                router: deletedRouter,
+                deletedSensors: deletedSensors.deletedCount,
+                deletedReadings: deletedReadings.deletedCount
+            }
         });
 
     } catch (error) {
         console.error('Router silme hatası:', error);
         res.status(500).json({
             success: false,
-            message: 'Router silinemedi',
+            message: 'Router silinirken hata oluştu',
             error: error.message
         });
     }

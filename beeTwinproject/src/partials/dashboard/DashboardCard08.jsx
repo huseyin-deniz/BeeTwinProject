@@ -110,10 +110,29 @@ function DashboardCard08() {
             }
 
             // Veri tiplerini tespit et - mapped data yapısını kontrol et
+            // 🔧 FIX: 0 değerleri falsy olduğu için explicit null/undefined kontrolü yapıyoruz
             const mappedData = data.mapped || {};
-            const temperature = mappedData.temperature || data.temperature;
-            const humidity = mappedData.humidity || data.humidity;
-            const pressure = mappedData.pressure || data.pressure;
+
+            let temperature = null;
+            if (mappedData.temperature !== undefined && mappedData.temperature !== null) {
+              temperature = mappedData.temperature;
+            } else if (data.temperature !== undefined && data.temperature !== null) {
+              temperature = data.temperature;
+            }
+
+            let humidity = null;
+            if (mappedData.humidity !== undefined && mappedData.humidity !== null) {
+              humidity = mappedData.humidity;
+            } else if (data.humidity !== undefined && data.humidity !== null) {
+              humidity = data.humidity;
+            }
+
+            let pressure = null;
+            if (mappedData.pressure !== undefined && mappedData.pressure !== null) {
+              pressure = mappedData.pressure;
+            } else if (data.pressure !== undefined && data.pressure !== null) {
+              pressure = data.pressure;
+            }
 
             if (temperature !== null && temperature !== undefined) bt107Status.dataTypes.push('Sıcaklık');
             if (humidity !== null && humidity !== undefined) bt107Status.dataTypes.push('Nem');
@@ -159,9 +178,22 @@ function DashboardCard08() {
             }
 
             // Veri tiplerini tespit et - mapped data yapısını kontrol et
+            // 🔧 FIX: 0 değerleri falsy olduğu için explicit null/undefined kontrolü yapıyoruz
             const mappedData = data.mapped || {};
-            const co = mappedData.co || data.co;
-            const no2 = mappedData.no2 || data.no2;
+
+            let co = null;
+            if (mappedData.co !== undefined && mappedData.co !== null) {
+              co = mappedData.co;
+            } else if (data.co !== undefined && data.co !== null) {
+              co = data.co;
+            }
+
+            let no2 = null;
+            if (mappedData.no2 !== undefined && mappedData.no2 !== null) {
+              no2 = mappedData.no2;
+            } else if (data.no2 !== undefined && data.no2 !== null) {
+              no2 = data.no2;
+            }
 
             if (co !== null && co !== undefined) bt108Status.dataTypes.push('CO');
             if (no2 !== null && no2 !== undefined) bt108Status.dataTypes.push('NO2');

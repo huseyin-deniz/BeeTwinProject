@@ -141,7 +141,7 @@ def update_router_cache(payload):
     if router_id not in router_data_cache:
         router_data_cache[router_id] = {'last_update': None}
     
-    # Data key mapping - hangi data_key hangi cache key'e karşılık gelir
+    # Data key mapping - Router-specific mapping
     cache_mapping = {
         # Router 107 (BME280)
         'WT': 'temperature',
@@ -151,13 +151,15 @@ def update_router_cache(payload):
         # Router 108 (MICS-4514)
         'CO': 'co',
         'NO': 'no',
-        # Router 110 (MQ-2 Gaz Sensörü) - YENİ EKLENEN!
+        # Router 109 (HX711 Load Cell) - WC = Weight!
+        'WC': 'weight',        # 🎯 Router 109: WC → weight (Dashboard için)
+        # Router 110 (MQ-2 Gaz Sensörü)
         'HC': 'hydrogen',      # H2 - Hidrojen
         'LC': 'lpg',          # LPG - Sıvılaştırılmış Petrol Gazı  
         'CC': 'carbon_monoxide', # CO - Karbon Monoksit
         'AC': 'alcohol',      # Alkol
         'PC': 'propane',      # Propan
-        # Router 109+ (Genişletilebilir)
+        # Generic mappings
         'WG': 'weight',
         'VB': 'vibration',
         'SD': 'sound',
@@ -237,12 +239,6 @@ def send_to_backend(payload):
         else:
             print(f"⏳ Router 110: Waiting for more gases... ({len(collected_gases)}/5)")
             return  # Henüz tüm gazlar toplanmadı, bekle
-    data_key = payload['data_key']
-    value = payload['data_value']
-    device_id = f"BT{router_id}"
-    
-    # Router cache'ini güncelle
-    update_router_cache(payload)
     
     # Backend API formatı - Router ve Sensor ID ayrı ayrı gönder
     api_data = {
@@ -255,29 +251,32 @@ def send_to_backend(payload):
         "sensorData": {}
     }
     
-    # Dinamik veri mapping - Sensör tipine bakılmaksızın genel mapping
+    # Dinamik veri mapping - Router-specific mapping ile tutarlı
     data_mapping = {
-        # Çevresel sensörler
-        "WT": "temperature",
-        "WH": "humidity", 
-        "PR": "pressure",
-        "AL": "altitude",
+        # Router 107 (BME280) - Çevresel sensörler
+        "WT": "temperature",    # Weather Temperature
+        "WH": "humidity",       # Weather Humidity
+        "PR": "pressure",       # Pressure (Router 107 için!)
+        "AL": "altitude",       # Altitude
         
-        # Gaz sensörleri (Router 108 - MICS-4514)
-        "CO": "co",
-        "NO": "no2",
+        # Router 108 (MICS-4514) - Gaz sensörleri  
+        "CO": "co",            # Carbon Monoxide
+        "NO": "no2",           # Nitrogen Dioxide
         "GS": "gas_level",
         "LPG": "lpg_level",
         
-        # MQ-2 Gaz sensörleri (Router 110) - YENİ EKLENEN!
-        "HC": "hydrogen",        # H2 - Hidrojen
-        "LC": "lpg",            # LPG - Sıvılaştırılmış Petrol Gazı
-        "CC": "carbon_monoxide", # CO - Karbon Monoksit  
-        "AC": "alcohol",        # Alkol
-        "PC": "propane",        # Propan
-        
-        # Fiziksel sensörler
+        # Router 109 (HX711 Load Cell) - Ağırlık sensörü
+        "WC": "weight",         # Weight Cell - Router 109 HX711 Load Cell
         "WG": "weight",
+        
+        # Router 110 (MQ-2) - Multi-gas sensörü
+        "HC": "hydrogen",       # Hydrogen
+        "LC": "lpg",           # LPG
+        "CC": "carbon_monoxide", # Carbon Monoxide  
+        "AC": "alcohol",       # Alcohol
+        "PC": "propane",       # Propane (Router 110 için!)
+        
+        # Diğer sensörler
         "VB": "vibration",
         "SD": "sound",
         
@@ -371,28 +370,55 @@ def main():
         while True:
             try:
                 if ser.in_waiting > 0:
-                    line = ser.readline().decode('utf-8', errors='ignore').strip()
-                    
-                    if line:
-                        print(f"📝 Text: {line}")
+                    try:
+                        # Try to read as text first
+                        line = ser.readline().decode('utf-8', errors='ignore').strip()
                         
-                        # "Coordinator ready..." mesajını atla
-                        if "Coordinator ready" in line:
-                            continue
+                        if line:
+                            print(f"📝 Text: {line}")
                             
-                        # Text veriyi parse et
-                        payload = parse_text_data(line)
-                        if payload:
-                            packet_count += 1
-                            print(f"📦 Paket #{packet_count} - {datetime.now().strftime('%H:%M:%S')}")
+                            # "Coordinator ready..." mesajını atla
+                            if "Coordinator ready" in line:
+                                continue
+                                
+                            # Text veriyi parse et
+                            payload = parse_text_data(line)
+                            if payload:
+                                packet_count += 1
+                                print(f"📦 Paket #{packet_count} - {datetime.now().strftime('%H:%M:%S')}")
+                                
+                                # Cache'i güncelle
+                                update_router_cache(payload)
+                                
+                                # Backend'e gönder (Improved hardware matching ile)
+                                send_to_backend(payload)
+                                
+                                print("-" * 60)
+                                
+                    except UnicodeDecodeError:
+                        # If text decode fails, try binary
+                        try:
+                            binary_data = ser.read(ser.in_waiting)
+                            print(f"📦 Binary data received: {len(binary_data)} bytes")
                             
-                            # Cache'i güncelle
-                            update_router_cache(payload)
-                            
-                            # Backend'e gönder (Improved hardware matching ile)
-                            send_to_backend(payload)
-                            
-                            print("-" * 60)
+                            # Parse binary payload
+                            payload = parse_binary_payload(binary_data)
+                            if payload:
+                                packet_count += 1
+                                print(f"📦 Binary Paket #{packet_count} - {datetime.now().strftime('%H:%M:%S')}")
+                                
+                                # Cache'i güncelle
+                                update_router_cache(payload)
+                                
+                                # Backend'e gönder
+                                send_to_backend(payload)
+                                
+                                print("-" * 60)
+                        except Exception as binary_error:
+                            print(f"❌ Binary parse error: {binary_error}")
+                    
+                    except Exception as text_error:
+                        print(f"❌ Text parse error: {text_error}")
                 
                 time.sleep(0.1)
                 

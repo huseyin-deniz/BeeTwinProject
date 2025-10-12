@@ -7,6 +7,9 @@ const jwt = require('jsonwebtoken');
 const path = require('path');
 require('dotenv').config();
 
+// 🤖 ML Processor Import - AI Tahminleri ve Makine Öğrenmesi
+const mlProcessor = require('./ml/ml_processor');
+
 // Express app ve HTTP server
 const app = express();
 const server = http.createServer(app);
@@ -319,6 +322,10 @@ try {
     app.use('/api/admin', require('./routes/admin'));
     console.log('✅ Admin route yüklendi');
 
+    // Weather routes - Dinamik hava durumu servisi
+    app.use('/api/weather', require('./routes/weather'));
+    console.log('✅ Weather route yüklendi');
+
     console.log('✅ Tüm API route\'ları başarıyla yüklendi');
 } catch (error) {
     console.error('❌ Route yükleme hatası:', error);
@@ -498,7 +505,7 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 
-server.listen(PORT, HOST, () => {
+server.listen(PORT, HOST, async () => {
     console.log('\n🚀 BeeTwin Backend Server başlatıldı');
     console.log(`📡 HTTP Server: http://${HOST}:${PORT}`);
     console.log(`🔗 WebSocket Server: ws://${HOST}:${PORT}`);
@@ -506,6 +513,19 @@ server.listen(PORT, HOST, () => {
     console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`📅 Başlangıç: ${new Date().toLocaleString('tr-TR')}`);
     console.log(`🔧 Node.js: ${process.version}`);
+
+    // 🤖 ML System başlatma
+    try {
+        const mlStatus = await mlProcessor.getMLStatus();
+        console.log('🤖 ML Processor:', mlStatus.initialized ? '✅ ACTIVE' : '⚠️  FALLBACK');
+        if (mlStatus.initialized) {
+            console.log('🧠 AI Tahminleri: LSTM, Kovan Sağlık, Trend Analysis');
+            console.log('📊 ML Models: Anomaly Detection, Health Simulation');
+        }
+    } catch (error) {
+        console.log('⚠️  ML System: Fallback mode - basic functionality only');
+    }
+
     console.log('✅ Server hazır ve istekleri kabul ediyor\n');
 });
 

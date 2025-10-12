@@ -116,8 +116,24 @@ function DashboardCard06() {
             }
 
             // Backend'den gelen mapped data yapısını kontrol et
-            const co = data.mapped?.co || data.co || data.CO || null;
-            const no2 = data.mapped?.no2 || data.no2 || data.NO || null;
+            // 🔧 FIX: 0 değerleri falsy olduğu için explicit null/undefined kontrolü yapıyoruz
+            let co = null;
+            if (data.mapped?.co !== undefined && data.mapped?.co !== null) {
+              co = data.mapped.co;
+            } else if (data.co !== undefined && data.co !== null) {
+              co = data.co;
+            } else if (data.CO !== undefined && data.CO !== null) {
+              co = data.CO;
+            }
+
+            let no2 = null;
+            if (data.mapped?.no2 !== undefined && data.mapped?.no2 !== null) {
+              no2 = data.mapped.no2;
+            } else if (data.no2 !== undefined && data.no2 !== null) {
+              no2 = data.no2;
+            } else if (data.NO !== undefined && data.NO !== null) {
+              no2 = data.NO;
+            }
 
             const score = calculateAirQualityScore(co, no2);
             const status = score === null ? 'no_data' :
@@ -181,7 +197,7 @@ function DashboardCard06() {
         console.log(`📈 Router ${bt108RouterId} için zamansal hava kalitesi verileri alınıyor...`);
 
         const token = localStorage.getItem('token');
-        const response = await fetch(`http://localhost:5000/api/sensors/router/${bt108RouterId}/history?hours=6&limit=20`, {
+        const response = await fetch(`http://localhost:5000/api/sensors/router/${bt108RouterId}/history?hours=72&limit=20`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -437,11 +453,99 @@ function DashboardCard06() {
 
               {/* Tarihsel Trend Chart */}
               <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-800 dark:text-gray-200 mb-3">
-                  Tarihsel Trend (24 Saat)
+                <h3 className="text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">
+                  📈 Router 108 için zamansal hava kalitesi verileri: {historicalData.length} kayıt
                 </h3>
-                <div className="h-32">
-                  <LineChart data={chartData} width="100%" height={128} />
+                <div className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                  72 saatlik hava kalitesi trendi
+                </div>
+                <div className="h-64">
+                  {historicalData.length > 0 ? (
+                    <LineChart
+                      data={{
+                        ...chartData,
+                        labels: chartData.labels.slice(-10), // Son 10 kayıt
+                        datasets: chartData.datasets.map(dataset => ({
+                          ...dataset,
+                          data: dataset.data.slice(-10) // Son 10 kayıt
+                        }))
+                      }}
+                      width={800}
+                      height={280}
+                      customOptions={{
+                        scales: {
+                          y: {
+                            display: true,
+                            beginAtZero: false,
+                            min: Math.min(...historicalData.slice(-10).map(d => d.gasResistance || d.mapped?.gasResistance || 100000).filter(v => v !== null)) - 5000,
+                            max: Math.max(...historicalData.slice(-10).map(d => d.gasResistance || d.mapped?.gasResistance || 100000).filter(v => v !== null)) + 5000,
+                            ticks: {
+                              display: true,
+                              stepSize: 1000,
+                              callback: function (value) {
+                                return (value / 1000).toFixed(1) + 'K Ω';
+                              },
+                              font: {
+                                size: 14
+                              }
+                            },
+                            grid: {
+                              display: true,
+                              color: '#e5e7eb',
+                              drawBorder: true
+                            }
+                          },
+                          x: {
+                            display: true,
+                            type: 'category',
+                            ticks: {
+                              maxTicksLimit: 10,
+                              font: {
+                                size: 12
+                              },
+                              callback: function (value, index) {
+                                const label = this.getLabelForValue(value);
+                                if (label && label.includes('/')) {
+                                  const parts = label.split(' ');
+                                  return parts[0];
+                                }
+                                return label;
+                              }
+                            },
+                            grid: {
+                              display: true,
+                              color: '#f3f4f6'
+                            }
+                          }
+                        },
+                        plugins: {
+                          tooltip: {
+                            enabled: true,
+                            callbacks: {
+                              label: function (context) {
+                                return `Gaz Direnci: ${(context.parsed.y / 1000).toFixed(1)}K Ω`;
+                              },
+                              title: function (context) {
+                                return `Tarih: ${context[0].label}`;
+                              }
+                            }
+                          },
+                          legend: {
+                            display: false
+                          }
+                        },
+                        responsive: true,
+                        maintainAspectRatio: false
+                      }}
+                    />
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-gray-500 dark:text-gray-400">
+                      <div className="text-center">
+                        <div className="text-lg mb-1">🌬️</div>
+                        <div className="text-xs">Hava kalitesi verisi yükleniyor...</div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

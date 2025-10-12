@@ -98,11 +98,12 @@ function DashboardCard15() {
 
                     if (result.success && result.data) {
                         // Router 110'dan gelen gerçek gaz verileri
-                        const hydrogen = result.data.hydrogen || 0;
-                        const lpg = result.data.lpg || 0;
-                        const carbon_monoxide = result.data.carbon_monoxide || 0;
-                        const alcohol = result.data.alcohol || 0;
-                        const propane = result.data.propane || 0;
+                        // 🔧 FIX: 0 değerleri falsy olduğu için explicit null/undefined kontrolü yapıyoruz
+                        const hydrogen = result.data.hydrogen !== undefined && result.data.hydrogen !== null ? result.data.hydrogen : 0;
+                        const lpg = result.data.lpg !== undefined && result.data.lpg !== null ? result.data.lpg : 0;
+                        const carbon_monoxide = result.data.carbon_monoxide !== undefined && result.data.carbon_monoxide !== null ? result.data.carbon_monoxide : 0;
+                        const alcohol = result.data.alcohol !== undefined && result.data.alcohol !== null ? result.data.alcohol : 0;
+                        const propane = result.data.propane !== undefined && result.data.propane !== null ? result.data.propane : 0;
 
                         // Sistem bilgileri
                         const signalStrength = result.data.rssi || result.data.signal_strength || -70;
@@ -204,8 +205,8 @@ function DashboardCard15() {
 
                     {/* Online durumu */}
                     <div className={`px-3 py-1 rounded-full text-sm font-medium ${router110Data.isOnline ?
-                            'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
-                            'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                        'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
+                        'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
                         }`}>
                         {router110Data.isOnline ? '🟢 Online' : '🔴 Offline'}
                     </div>
@@ -216,8 +217,8 @@ function DashboardCard15() {
                 {/* Kritik Uyarı */}
                 {router110Data.alertLevel !== 'Normal' && (
                     <div className={`p-3 rounded-lg border mb-4 ${router110Data.alertLevel === 'Critical' ?
-                            'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' :
-                            'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800'
+                        'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' :
+                        'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800'
                         }`}>
                         <div className="flex items-start space-x-2">
                             <span className={router110Data.alertLevel === 'Critical' ? 'text-red-500' : 'text-amber-500'}>
@@ -225,7 +226,7 @@ function DashboardCard15() {
                             </span>
                             <div>
                                 <div className={`text-sm font-medium ${router110Data.alertLevel === 'Critical' ?
-                                        'text-red-800 dark:text-red-200' : 'text-amber-800 dark:text-amber-200'
+                                    'text-red-800 dark:text-red-200' : 'text-amber-800 dark:text-amber-200'
                                     }`}>
                                     {router110Data.alertLevel === 'Critical' ?
                                         'KRİTİK: Yüksek gaz seviyesi tespit edildi!' :
@@ -259,22 +260,22 @@ function DashboardCard15() {
 
                     {/* Karbon Monoksit (CC) - En tehlikelisi */}
                     <div className={`rounded-lg p-3 text-center ${router110Data.gases.carbon_monoxide > 50 ? 'bg-red-50 dark:bg-red-900/20' :
-                            router110Data.gases.carbon_monoxide > 20 ? 'bg-amber-50 dark:bg-amber-900/20' :
-                                'bg-green-50 dark:bg-green-900/20'
+                        router110Data.gases.carbon_monoxide > 20 ? 'bg-amber-50 dark:bg-amber-900/20' :
+                            'bg-green-50 dark:bg-green-900/20'
                         }`}>
                         <div className={`text-xs font-medium mb-1 ${router110Data.gases.carbon_monoxide > 50 ? 'text-red-600 dark:text-red-400' :
-                                router110Data.gases.carbon_monoxide > 20 ? 'text-amber-600 dark:text-amber-400' :
-                                    'text-green-600 dark:text-green-400'
+                            router110Data.gases.carbon_monoxide > 20 ? 'text-amber-600 dark:text-amber-400' :
+                                'text-green-600 dark:text-green-400'
                             }`}>CC</div>
                         <div className={`text-lg font-bold ${router110Data.gases.carbon_monoxide > 50 ? 'text-red-700 dark:text-red-300' :
-                                router110Data.gases.carbon_monoxide > 20 ? 'text-amber-700 dark:text-amber-300' :
-                                    'text-green-700 dark:text-green-300'
+                            router110Data.gases.carbon_monoxide > 20 ? 'text-amber-700 dark:text-amber-300' :
+                                'text-green-700 dark:text-green-300'
                             }`}>
                             {loading ? '--' : router110Data.gases.carbon_monoxide.toFixed(2)}
                         </div>
                         <div className={`text-xs ${router110Data.gases.carbon_monoxide > 50 ? 'text-red-500 dark:text-red-400' :
-                                router110Data.gases.carbon_monoxide > 20 ? 'text-amber-500 dark:text-amber-400' :
-                                    'text-green-500 dark:text-green-400'
+                            router110Data.gases.carbon_monoxide > 20 ? 'text-amber-500 dark:text-amber-400' :
+                                'text-green-500 dark:text-green-400'
                             }`}>CO</div>
                     </div>
 
@@ -300,9 +301,9 @@ function DashboardCard15() {
                 {/* Genel Güvenlik Durumu */}
                 <div className="text-center mb-4">
                     <div className={`inline-flex items-center px-3 py-2 rounded-full text-sm font-medium ${router110Data.safetyStatus === 'Safe' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
-                            router110Data.safetyStatus === 'Warning' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
-                                router110Data.safetyStatus === 'Critical' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
-                                    'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                        router110Data.safetyStatus === 'Warning' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
+                            router110Data.safetyStatus === 'Critical' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                                'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
                         }`}>
                         {router110Data.safetyStatus === 'Safe' ? '✅ Güvenli Seviyeler' :
                             router110Data.safetyStatus === 'Warning' ? '⚠️ Dikkat Gerekli' :
@@ -329,8 +330,8 @@ function DashboardCard15() {
                     <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3 text-center">
                         <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Batarya</div>
                         <div className={`text-sm font-medium ${router110Data.system.batteryLevel > 50 ? 'text-green-600' :
-                                router110Data.system.batteryLevel > 20 ? 'text-amber-600' :
-                                    'text-red-600'
+                            router110Data.system.batteryLevel > 20 ? 'text-amber-600' :
+                                'text-red-600'
                             }`}>
                             {router110Data.system.batteryLevel || 0}%
                         </div>

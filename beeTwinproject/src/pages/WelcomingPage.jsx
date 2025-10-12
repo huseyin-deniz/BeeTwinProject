@@ -18,6 +18,7 @@ function WelcomingPage() {
     const [registrationStep, setRegistrationStep] = useState(1);
     const [tempUserId] = useState('temp-' + Date.now()); // Registration için geçici ID
     const [apiaries, setApiaries] = useState([{
+        _id: 'temp-apiary-' + Date.now(), // Geçici ID
         name: '',
         location: '',
         latitude: null,
@@ -73,6 +74,7 @@ function WelcomingPage() {
 
     const addApiary = () => {
         setApiaries([...apiaries, {
+            _id: 'temp-apiary-' + Date.now() + '-' + Math.random(), // Geçici ID
             name: '',
             location: '',
             latitude: null,
@@ -89,8 +91,27 @@ function WelcomingPage() {
     };
 
     const handleApiaryChange = (index, field, value) => {
+        console.log('🔧 handleApiaryChange called:', { index, field, value });
         const newApiaries = [...apiaries];
         newApiaries[index][field] = value;
+
+        // Kovan sayısı değiştiğinde hives array'ini otomatik oluştur
+        if (field === 'hiveCount') {
+            const hiveCount = parseInt(value) || 0;
+            console.log('🏠 Creating hives for count:', hiveCount);
+            const hives = [];
+            for (let i = 1; i <= hiveCount; i++) {
+                hives.push({
+                    id: `hive-${i}`,
+                    name: `Kovan ${i}`,
+                    isActive: true
+                });
+            }
+            newApiaries[index].hives = hives;
+            console.log('✅ Created hives:', hives);
+            console.log('📋 Updated apiary:', newApiaries[index]);
+        }
+
         setApiaries(newApiaries);
     };
 
@@ -138,6 +159,7 @@ function WelcomingPage() {
         setRegistrationStep(1);
         setUserType('');
         setApiaries([{
+            _id: 'temp-apiary-' + Date.now(), // Geçici ID
             name: '',
             location: '',
             latitude: null,

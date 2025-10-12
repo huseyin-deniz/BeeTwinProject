@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../../contexts/AuthContext';
 import useRealTimeData from '../../hooks/useRealTimeData';
+import InteractiveHiveModel from '../../components/InteractiveHiveModel';
 
 // 🎨 Animasyonlu Marker CSS Stilleri
 const markerStyles = `
@@ -140,6 +141,7 @@ function DashboardCard12() {
   // State yönetimi
   const [selectedApiary, setSelectedApiary] = useState(null);
   const [selectedHive, setSelectedHive] = useState(null);
+  const [selectedRouter, setSelectedRouter] = useState(null);
   const [view3D, setView3D] = useState(true);
   const [sensorData, setSensorData] = useState({
     temperature: null,
@@ -290,11 +292,12 @@ function DashboardCard12() {
             console.log(`🕐 Card12 Router ${routerId} veri yaşı: ${ageMinutes} dakika (${connectionStatus})`);
           }
 
+          // 🔧 FIX: 0 değerleri falsy olduğu için explicit null/undefined kontrolü yapıyoruz
           setSensorData({
-            temperature: data.temperature || null,
-            humidity: data.humidity || null,
-            weight: data.weight || null,
-            pressure: data.pressure || null,
+            temperature: data.temperature !== undefined && data.temperature !== null ? data.temperature : null,
+            humidity: data.humidity !== undefined && data.humidity !== null ? data.humidity : null,
+            weight: data.weight !== undefined && data.weight !== null ? data.weight : null,
+            pressure: data.pressure !== undefined && data.pressure !== null ? data.pressure : null,
             airQuality: data.temperature > 36 ? 'Warning' : 'Good',
             lastUpdate: data.timestamp,
             source: data.source || 'unknown',
@@ -635,12 +638,19 @@ function DashboardCard12() {
           </p>
         </div>
 
-        {/* 3D Kovan Görselleştirmesi */}
-        <div className="relative bg-gradient-to-b from-amber-100 to-amber-200 dark:from-amber-900 dark:to-amber-800 rounded-lg p-6 mb-4 min-h-[200px] flex items-center justify-center">
-          <div className="text-6xl animate-pulse">🏠</div>
-          <div className="absolute bottom-2 right-2 text-xs text-amber-700 dark:text-amber-300">
-            3D Model Placeholder
-          </div>
+        {/* 3D Kovan Görselleştirmesi - İnteraktif Dijital İkiz */}
+        <div className="relative rounded-lg mb-4 min-h-[400px]">
+          <InteractiveHiveModel
+            modelPath="/models/base_basic_shaded.glb"
+            sensorData={sensorData}
+            height="400px"
+            className="rounded-lg overflow-hidden border border-gray-300 dark:border-gray-600"
+            onRouterSelect={(routerId) => {
+              console.log('Router seçildi:', routerId);
+              setSelectedRouter(selectedRouter === routerId ? null : routerId);
+            }}
+            selectedRouter={selectedRouter}
+          />
         </div>
 
         {/* Sensör Verileri */}
@@ -657,6 +667,13 @@ function DashboardCard12() {
               <div className="text-lg font-bold text-green-800 dark:text-green-200">
                 {loading ? '...' : sensorData.humidity ? `${sensorData.humidity}%` : 'N/A'}
               </div>
+            </div>
+          </div>
+
+          <div className="bg-orange-50 dark:bg-orange-900/30 p-3 rounded-lg">
+            <div className="text-xs text-orange-600 dark:text-orange-400">Atmosfer Basıncı</div>
+            <div className="text-lg font-bold text-orange-800 dark:text-orange-200">
+              {loading ? '...' : sensorData.pressure ? `${sensorData.pressure} hPa` : 'N/A'}
             </div>
           </div>
 
@@ -760,7 +777,7 @@ function DashboardCard12() {
         <div className="grid grid-cols-12 gap-6">
 
           {/* Sol Üst - Arılık Listesi */}
-          <div className="col-span-12 lg:col-span-3">
+          <div className="col-span-12 lg:col-span-2">
             <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 h-full">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 flex items-center">
@@ -932,7 +949,7 @@ function DashboardCard12() {
           </div>
 
           {/* Sol Panel - Harita ve Arılık Detayları */}
-          <div className="col-span-12 lg:col-span-6 space-y-4">
+          <div className="col-span-12 lg:col-span-5 space-y-4">
 
             {/* Harita */}
             <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
@@ -942,7 +959,7 @@ function DashboardCard12() {
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
                 {currentApiary ? `${currentApiary.name || 'Arılık'} konumu` : 'Arılık seçildikten sonra konum gösterilecek'}
               </p>
-              <div className="h-64 rounded-lg overflow-hidden">
+              <div className="h-48 rounded-lg overflow-hidden">
                 {selectedApiary && currentApiary ? (
                   <MapContainer
                     key={`map-${selectedApiary}`} // Force re-render when apiary changes
@@ -1188,7 +1205,7 @@ function DashboardCard12() {
           </div>
 
           {/* Sağ Panel - Dijital İkiz */}
-          <div className="col-span-12 lg:col-span-3">
+          <div className="col-span-12 lg:col-span-5">
             <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 h-full">
               <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
                 🎯 Dijital İkiz

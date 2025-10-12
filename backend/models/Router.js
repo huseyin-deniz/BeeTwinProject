@@ -29,7 +29,7 @@ const routerSchema = new mongoose.Schema({
             enum: [
                 'BMP280', 'DHT22', 'DHT11', 'BME280',
                 'MICS-4514', 'MQ2', 'MQ135', 'Load Cell',
-                'Sound', 'Vibration', 'Light', 'UV'
+                'HX711', 'Sound', 'Vibration', 'Light', 'UV'
             ]
         },
         dataKeys: [{
