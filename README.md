@@ -81,7 +81,7 @@ BeeTwinProject/
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/cicero06/BeeTwinProject.git
+git clone https://github.com/huseyin-deniz/BeeTwinProject.git
 cd BeeTwinProject
 ```
 
@@ -106,7 +106,7 @@ Open `http://localhost:5173` in your browser.
 
 ## Author
 
-- **Hüseyin Deniz** — [huseyindeniz.me](https://huseyindeniz.me/) · [GitHub (@cicero06)](https://github.com/cicero06) · `huseyinn.dnz@gmail.com`
+- **Hüseyin Deniz** — [huseyindeniz.me](https://huseyindeniz.me/) · [GitHub (@huseyin-deniz)](https://github.com/huseyin-deniz) · `huseyinn.dnz@gmail.com`
 
 ## License
 
