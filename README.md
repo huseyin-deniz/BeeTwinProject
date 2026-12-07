@@ -16,6 +16,29 @@ BeeTwin is a full-stack **Digital Twin & IoT management platform** for modern be
 
 ---
 
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Hardware["Edge / Apiary Hardware"]
+        A["Arduino Hive Sensors\n(Temp · Humidity · Weight · Air)"] --> B["Python Coordinator\n(pc_coordinator_text.py)"]
+    end
+
+    subgraph Backend["Backend API (Node.js / Express)"]
+        B -->|Serial / HTTP| C["Express REST API\n& SerialPort Bridge"]
+        C --> D[("MongoDB\n(Mongoose)")]
+        C <--> E["Socket.IO\nReal-Time Stream"]
+    end
+
+    subgraph Frontend["Digital Twin Dashboard (React 19 + Vite)"]
+        E --> F["3D Hive Digital Twin\n(React Three Fiber)"]
+        E --> G["Geospatial Apiary Map\n(React-Leaflet)"]
+        C --> H["Analytics & Harvest UI\n(Chart.js + Tailwind)"]
+    end
+```
+
+---
+
 ## Tech Stack
 
 | Layer | Technologies |
