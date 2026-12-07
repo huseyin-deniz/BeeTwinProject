@@ -1,125 +1,90 @@
-# 🐝 BeeTwin - Dijital İkiz Arıcılık Yönetim Sistemi
+# BeeTwin — IoT & Digital Twin Beekeeping Management System
 
-## 📋 Proje Hakkında
+BeeTwin is a full-stack **Digital Twin & IoT management platform** for modern beekeeping operations. It combines real-time Arduino/hardware hive telemetry, interactive geospatial maps (Leaflet), 3D hive visualization (React Three Fiber / Three.js), and a Node.js + MongoDB backend with Socket.IO live streaming.
 
-BeeTwin, modern arıcılık işletmeleri için geliştirilmiş kapsamlı bir dijital ikiz yönetim sistemidir. IoT sensörleri, coğrafi haritalar ve gerçek zamanlı veri analizi ile arıcılık faaliyetlerini optimize eder.
-
-## ✨ Özellikler
-
-### 🗺️ Kovan Dijital İkiz ve Lokasyon Haritası
-- **Coğrafi Harita Entegrasyonu**: Leaflet ile interaktif harita
-- **Arılık Yönetimi**: Beykoz, Şile, Polonezköy konumları
-- **3D Dijital İkiz**: Blender tarzı kovan görselleştirmesi
-- **Gerçek Zamanlı Sensörler**: Sıcaklık, nem, ağırlık, hava kalitesi
-
-### 📊 Dashboard Özellikleri
-- **Kontrol Paneli**: Ana dashboard ve kovan izleme
-- **Arılık Yönetimi**: Kovan, koloni ve ana arı takibi
-- **Üretim & Satış**: Bal üretimi, hasat kayıtları, sipariş yönetimi
-- **IoT & Sensörler**: Sensör listesi, veri analizi, alarm sistemi
-- **Araştırma & Analiz**: Veri analizi ve raporlama
-
-### 🎨 Teknik Özellikler
-- **React 19**: Modern React hooks ve state yönetimi
-- **Tailwind CSS**: Responsive ve modern UI tasarımı
-- **React-Leaflet**: Coğrafi harita entegrasyonu
-- **Chart.js**: Veri görselleştirme
-- **Vite**: Hızlı development ve build
-- **Dark Mode**: Gece modu desteği
-
-## 🚀 Kurulum
-
-### Gereksinimler
-- Node.js (v18+)
-- npm veya pnpm
-
-### Kurulum Adımları
-
-1. **Projeyi klonlayın**
-   ```bash
-   git clone https://github.com/yourusername/beetwin-digital-twin-beekeeping.git
-   cd beetwin-digital-twin-beekeeping
-   ```
-
-2. **Bağımlılıkları yükleyin**
-   ```bash
-   npm install
-   # veya
-   pnpm install
-   ```
-
-3. **Development server'ı başlatın**
-   ```bash
-   npm run dev
-   # veya
-   pnpm dev
-   ```
-
-4. **Tarayıcıda açın**
-   ```
-   http://localhost:5173
-   ```
-
-## 📁 Proje Yapısı
-
-```
-src/
-├── components/          # Yeniden kullanılabilir componentler
-├── pages/              # Ana sayfalar
-├── partials/           # Bölüm componentleri
-│   ├── dashboard/      # Dashboard kartları
-│   ├── Header.jsx      # Ana başlık
-│   └── Sidebar.jsx     # Yan menü
-├── charts/             # Grafik componentleri
-├── utils/              # Yardımcı fonksiyonlar
-├── css/                # Stil dosyaları
-└── images/             # Resim dosyaları
-```
-
-## 🔧 Komutlar
-
-- `npm run dev` - Development server başlatır
-- `npm run build` - Production build oluşturur
-- `npm run preview` - Build'i önizler
-
-## 🌟 Öne Çıkan Özellikler
- 
-### Kovan Dijital İkiz Sistemi
-- **3D Görselleştirme**: Gerçek zamanlı kovan durumu
-- **Sensör Entegrasyonu**: IoT sensör verilerinin canlı izlenmesi
-- **Anomali Tespiti**: Otomatik uyarı ve alarm sistemi
-- **Harita Senkronizasyonu**: Coğrafi konum ile dijital ikiz eşleştirmesi
-
-### Arılık Yönetimi
-- **Çoklu Arılık Desteği**: Farklı lokasyonlardaki arılıkların yönetimi
-- **Kovan Takibi**: Her kovanın ayrı ayrı izlenmesi
-- **Koloni Sağlığı**: Ana arı takibi ve koloni durumu
-- **Bakım Planları**: Zamanlanmış bakım ve muayene kayıtları
-
-## 🤝 Katkıda Bulunma
-
-1. Fork edin
-2. Feature branch oluşturun (`git checkout -b feature/amazing-feature`)
-3. Commit edin (`git commit -m 'Add amazing feature'`)
-4. Push edin (`git push origin feature/amazing-feature`)
-5. Pull Request açın
-
-## 📄 Lisans
-
-Bu proje MIT lisansı altında lisanslanmıştır.
-
-## 👥 Geliştirici
-
-- **Proje Adı**: BeeTwin - Dijital İkiz Arıcılık Sistemi
-- **Geliştirici**: [Hüseyin Deniz]
-- **E-posta**: []
-- **GitHub**: []
-
-## 🔗 Bağlantılar
-
-- [Proje Demosu](https://beetwinproject.netlify.app/)
-- [GitHub Repository](https://github.com/cicero06/BeeTwinProject)
+**Live Demo:** [https://beetwinproject.netlify.app/](https://beetwinproject.netlify.app/)
 
 ---
 
-**BeeTwin** - Arıcılığın dijital geleceği! 🍯✨
+## Key Features
+
+- **Digital Twin & 3D Hive Visualization:** Interactive 3D hive representation built with React Three Fiber (`@react-three/fiber`, `@react-three/drei`, `three`) synchronized with live sensor states.
+- **Geospatial Apiary Mapping:** Multi-apiary location tracking and management via `react-leaflet` & `leaflet`.
+- **Real-Time IoT Telemetry:** Live streaming of temperature, humidity, hive weight, and air quality data over SerialPort / Arduino coordinator (`pc_coordinator_text.py`) and Socket.IO.
+- **Apiary, Colony & Harvest Management:** Hive inventory, queen bee & colony health tracking, honey production, harvest logs, and anomaly alerts.
+- **Modern Dashboard UI:** React 19, Vite 6, Tailwind CSS 4, Chart.js analytics, and dark mode support.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend (`beeTwinproject/`)** | React 19, Vite 6, Tailwind CSS 4, Three.js, React Three Fiber, React-Leaflet, Chart.js, Socket.IO Client |
+| **Backend (`backend/`)** | Node.js, Express, MongoDB (Mongoose), Socket.IO, JWT Auth, SerialPort |
+| **Hardware & Coordinator** | Arduino (see [ARDUINO_PIN_CONFIG.md](ARDUINO_PIN_CONFIG.md) & [RGB_LCD_PIN_CONFIG.md](RGB_LCD_PIN_CONFIG.md)), Python Coordinator ([pc_coordinator_text.py](pc_coordinator_text.py)) |
+
+---
+
+## Project Structure
+
+```text
+BeeTwinProject/
+├── beeTwinproject/          # React 19 + Vite + Three.js + Leaflet frontend
+│   ├── src/                 # Components, pages, charts, 3D scenes, styles
+│   └── package.json
+├── backend/                 # Express + MongoDB + Socket.IO + SerialPort API
+│   ├── config/
+│   ├── middleware/
+│   ├── ml/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   ├── .env.example
+│   └── server.js
+├── pc_coordinator_text.py   # Python serial coordinator for Arduino telemetry
+├── ARDUINO_PIN_CONFIG.md    # Arduino wiring & pin mapping
+└── RGB_LCD_PIN_CONFIG.md    # RGB LCD module wiring & configuration
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+- **Node.js** `>= 18.0` and **npm**
+- **MongoDB** (local or Atlas)
+- **Python 3** *(optional, for hardware serial coordinator)*
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/cicero06/BeeTwinProject.git
+cd BeeTwinProject
+```
+
+### 2. Configure & run the Backend
+```bash
+cd backend
+cp .env.example .env
+# Fill in your MongoDB URI, JWT secret, and Weather/Maps API keys in .env
+npm install
+npm run dev
+```
+
+### 3. Run the Frontend
+```bash
+cd ../beeTwinproject
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser.
+
+---
+
+## Author
+
+- **Hüseyin Deniz** — [huseyindeniz.me](https://huseyindeniz.me/) · [GitHub (@cicero06)](https://github.com/cicero06) · `huseyinn.dnz@gmail.com`
+
+## License
+
+This project is licensed under the MIT License.
